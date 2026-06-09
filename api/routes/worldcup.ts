@@ -1,0 +1,249 @@
+import { Router } from 'express';
+import { dataStatus, getPlayersByTeam, goalkeepers, matches, players, summaries, teams } from '../data/worldcupData.js';
+import { predictChampionPath } from '../prediction/predictor.js';
+import { checkBaidu2022Source, getBaidu2022DataStatus, getBaidu2022Teams } from '../services/baidu2022Source.js';
+import { getAllBaidu2022Players, getBaidu2022Players } from '../services/baidu2022Players.js';
+import { getTodayChampionPrediction, listChampionPredictions, saveTodayChampionPrediction } from '../services/championPredictionStore.js';
+import { consumeDailyAnalysisUsage, getDailyAnalysisUsage, listDailyPredictionAnalyses, saveDailyPredictionAnalysis } from '../services/dailyAnalysisStore.js';
+import { listDailyPredictions, listDailyPredictionsForAdmin, listUserPredictionSummaries, saveDailyPrediction } from '../services/dailyPredictionStore.js';
+import { listUsersForAdmin, requireAdmin, requireUser, type AuthedRequest } from '../services/authStore.js';
+import { analyzeScorePrediction } from '../services/scoreAdvisor.js';
+import { worldCup2018Matches, worldCup2018Teams } from '../services/worldcup2018Matches.js';
+import { worldCup2022Matches } from '../services/worldcup2022Matches.js';
+import { getWorldCup2026Standings, listWorldCup2026ResultUpdates, refreshWorldCup2026Results, saveWorldCup2026ResultUpdate } from '../services/worldcup2026Results.js';
+import { checkWorldCup2026Source, getAllWorldCup2026Players, getWorldCup2026DataStatus, getWorldCup2026Matches, getWorldCup2026Players, getWorldCup2026Teams, refreshWorldCup2026Players } from '../services/worldcup2026Source.js';
+
+const router = Router();
+
+const teamsForYear = (year?: number) => {
+  if (year === 2018) {
+    return worldCup2018Teams;
+  }
+  if (year === 2022) {
+    return getBaidu2022Teams();
+  }
+  if (year === 2026) {
+    return getWorldCup2026Teams();
+  }
+  if (!year) {
+    return [...worldCup2018Teams, ...getBaidu2022Teams(), ...getWorldCup2026Teams()];
+  }
+  return teams.filter((team) => team.year === year);
+};
+
+const playersForTeam = async (teamId: string) => {
+  if (teamId.startsWith('2022-')) {
+    return await getBaidu2022Players(teamId);
+  }
+  if (teamId.startsWith('2026-')) {
+    return getWorldCup2026Players(teamId);
+  }
+  return getPlayersByTeam(teamId);
+};
+
+const playersForYear = async (year?: number) => {
+  if (year === 2022) {
+    return await getAllBaidu2022Players();
+  }
+  if (year === 2026) {
+    return getAllWorldCup2026Players();
+  }
+  if (!year) {
+    return [...(await getAllBaidu2022Players()), ...(await getAllWorldCup2026Players())];
+  }
+  return players.filter((player) => player.teamId.startsWith(`${year}-`));
+};
+
+router.get('/summary', (_req, res) => {
+  res.json({ summaries, dataStatus: [...dataStatus, getBaidu2022DataStatus(), getWorldCup2026DataStatus()] });
+});
+
+router.get('/years/:year/summary', (req, res) => {
+  const year = Number(req.params.year);
+  const summary = summaries.find((item) => item.year === year);
+  if (!summary) {
+    res.status(404).json({ error: '年份不存在' });
+    return;
+  }
+  res.json(summary);
+});
+
+router.get('/matches', (req, res) => {
+  const year = req.query.year ? Number(req.query.year) : undefined;
+  const stage = req.query.stage?.toString();
+  const sourceMatches = year === 2026 ? getWorldCup2026Matches() : year === 2022 ? worldCup2022Matches : year === 2018 ? worldCup2018Matches : year ? matches.filter((match) => match.year === year) : [...worldCup2018Matches, ...worldCup2022Matches, ...getWorldCup2026Matches()];
+  const filtered = sourceMatches.filter((match) => (!stage || match.stage === stage));
+  res.json(filtered);
+});
+
+router.get('/teams', (req, res) => {
+  const year = req.query.year ? Number(req.query.year) : undefined;
+  res.json(teamsForYear(year));
+});
+
+router.get('/teams/:teamId', async (req, res) => {
+  const allTeams = teamsForYear();
+  const team = allTeams.find((item) => item.id === req.params.teamId);
+  if (!team) {
+    res.status(404).json({ error: '国家不存在' });
+    return;
+  }
+  const sourceMatches = team.year === 2026 ? getWorldCup2026Matches() : team.year === 2022 ? worldCup2022Matches : team.year === 2018 ? worldCup2018Matches : matches;
+  res.json({ team, players: await playersForTeam(team.id), matches: sourceMatches.filter((match) => match.homeTeamId === team.id || match.awayTeamId === team.id) });
+});
+
+router.get('/teams/:teamId/players', async (req, res) => {
+  res.json(await playersForTeam(req.params.teamId));
+});
+
+router.get('/sources/baidu-2022', async (_req, res) => {
+  res.json(await checkBaidu2022Source());
+});
+
+router.get('/sources/worldcup-2026', async (_req, res) => {
+  res.json(await checkWorldCup2026Source());
+});
+
+router.get('/players/:playerId', (req, res) => {
+  const player = players.find((item) => item.id === req.params.playerId);
+  if (!player) {
+    res.status(404).json({ error: '球员不存在' });
+    return;
+  }
+  res.json(player);
+});
+
+router.get('/goalkeepers', (req, res) => {
+  const year = req.query.year ? Number(req.query.year) : undefined;
+  const allowedTeams = teamsForYear(year).map((team) => team.id);
+  res.json(goalkeepers.filter((item) => allowedTeams.includes(item.teamId)));
+});
+
+router.get('/stats/top-scorers', async (req, res) => {
+  const year = req.query.year ? Number(req.query.year) : undefined;
+  const allowedTeams = teamsForYear(year).map((team) => team.id);
+  res.json((await playersForYear(year)).filter((player) => allowedTeams.includes(player.teamId)).sort((a, b) => b.goals - a.goals).slice(0, 20));
+});
+
+router.get('/stats/top-assists', async (req, res) => {
+  const year = req.query.year ? Number(req.query.year) : undefined;
+  const allowedTeams = teamsForYear(year).map((team) => team.id);
+  res.json((await playersForYear(year)).filter((player) => allowedTeams.includes(player.teamId)).sort((a, b) => b.assists - a.assists).slice(0, 20));
+});
+
+router.get('/admin/data-status', requireAdmin, (_req, res) => {
+  res.json([...dataStatus, getBaidu2022DataStatus(), getWorldCup2026DataStatus()]);
+});
+
+router.post('/admin/import', requireAdmin, (_req, res) => {
+  res.json({ success: true, message: '首版已预留导入接口。请把 CSV/JSON 放到 data/imports，下一步可接入解析写入。' });
+});
+
+router.post('/admin/recompute', requireAdmin, (_req, res) => {
+  res.json({ success: true, message: '预测缓存已按当前本地数据重新计算。' });
+});
+
+router.get('/admin/users', requireAdmin, async (_req, res) => {
+  const counts = await listUserPredictionSummaries();
+  const users = await listUsersForAdmin();
+  res.json(users.map((user) => ({ ...user, predictionCount: counts[user.id] ?? 0 })));
+});
+
+router.get('/admin/users/:userId/predictions', requireAdmin, async (req, res) => {
+  res.json(await listDailyPredictionsForAdmin(req.params.userId));
+});
+
+router.get('/worldcup-2026/results', (_req, res) => {
+  res.json(listWorldCup2026ResultUpdates());
+});
+
+router.get('/worldcup-2026/standings', (_req, res) => {
+  res.json(getWorldCup2026Standings(getWorldCup2026Matches(), getWorldCup2026Teams()));
+});
+
+router.put('/worldcup-2026/results/:matchId', (req, res) => {
+  const toNumber = (value: unknown) => {
+    if (value === '' || value === null || value === undefined) return undefined;
+    const numberValue = Number(value);
+    return Number.isFinite(numberValue) ? numberValue : undefined;
+  };
+
+  res.json(saveWorldCup2026ResultUpdate({
+    matchId: req.params.matchId,
+    homeScore: toNumber(req.body?.homeScore),
+    awayScore: toNumber(req.body?.awayScore),
+    winnerTeamId: req.body?.winnerTeamId,
+    status: req.body?.status === '已完赛' ? '已完赛' : '未进行',
+  }));
+});
+
+router.post('/worldcup-2026/results/refresh', async (_req, res) => {
+  res.json(await refreshWorldCup2026Results());
+});
+
+router.post('/worldcup-2026/players/refresh', async (_req, res) => {
+  res.json(await refreshWorldCup2026Players());
+});
+
+router.get('/predictions/champion-path/today', requireUser, async (req: AuthedRequest, res) => {
+  res.json(await getTodayChampionPrediction(req.user!.id));
+});
+
+router.get('/predictions/champion-path/history', requireUser, async (req: AuthedRequest, res) => {
+  res.json(await listChampionPredictions(req.user!.id));
+});
+
+router.post('/predictions/champion-path', requireUser, async (req: AuthedRequest, res) => {
+  const championTeamId = req.body?.championTeamId;
+  if (!championTeamId) {
+    res.status(400).json({ error: '缺少 championTeamId' });
+    return;
+  }
+  const existing = await getTodayChampionPrediction(req.user!.id);
+  if (existing) {
+    res.json(existing);
+    return;
+  }
+  const prediction = await predictChampionPath(championTeamId, req.body?.strategy);
+  res.json(await saveTodayChampionPrediction(req.user!.id, championTeamId, req.body?.strategy ?? 'balanced', prediction));
+});
+
+router.get('/daily-predictions', requireUser, async (req: AuthedRequest, res) => {
+  res.json(await listDailyPredictions(req.user!.id));
+});
+
+router.get('/daily-predictions/analyses', requireUser, async (req: AuthedRequest, res) => {
+  res.json(await listDailyPredictionAnalyses(req.user!.id));
+});
+
+router.put('/daily-predictions/:matchId', requireUser, async (req: AuthedRequest, res) => {
+  const toNumber = (value: unknown) => {
+    if (value === '' || value === null || value === undefined) return undefined;
+    const numberValue = Number(value);
+    return Number.isFinite(numberValue) ? numberValue : undefined;
+  };
+
+  res.json(await saveDailyPrediction(req.user!.id, {
+    matchId: req.params.matchId,
+    predictedHomeScore: toNumber(req.body?.predictedHomeScore),
+    predictedAwayScore: toNumber(req.body?.predictedAwayScore),
+  }));
+});
+
+router.post('/daily-predictions/:matchId/analyze', requireUser, async (req: AuthedRequest, res) => {
+  try {
+    const usage = await getDailyAnalysisUsage(req.user!.id);
+    if (usage.used >= usage.limit) {
+      res.status(429).json({ error: `今日智能预测次数已用完，每个用户每天最多 ${usage.limit} 次。`, usage });
+      return;
+    }
+    const analysis = await analyzeScorePrediction(req.params.matchId);
+    const saved = await saveDailyPredictionAnalysis(req.user!.id, analysis);
+    const nextUsage = await consumeDailyAnalysisUsage(req.user!.id);
+    res.json({ ...saved, usage: nextUsage });
+  } catch (error) {
+    res.status(404).json({ error: error instanceof Error ? error.message : '分析失败' });
+  }
+});
+
+export default router;

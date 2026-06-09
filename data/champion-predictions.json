@@ -1,0 +1,592 @@
+{
+  "fcaf3358d557bd37cf940f61": {
+    "2026-06-01": {
+      "date": "2026-06-01",
+      "championTeamId": "2026-argentina",
+      "strategy": "balanced",
+      "prediction": {
+        "champion": {
+          "id": "2026-argentina",
+          "year": 2026,
+          "nameCn": "阿根廷",
+          "nameEn": "Argentina",
+          "confederation": "CONMEBOL",
+          "groupName": "J",
+          "fifaRank": 1,
+          "strength": 92,
+          "style": "冠军班底、控球与关键球能力",
+          "dataStatus": "部分"
+        },
+        "championProbability": 19.8,
+        "confidence": 1,
+        "path": [
+          {
+            "stage": "小组赛第 1 场",
+            "homeTeam": {
+              "id": "2026-argentina",
+              "year": 2026,
+              "nameCn": "阿根廷",
+              "nameEn": "Argentina",
+              "confederation": "CONMEBOL",
+              "groupName": "J",
+              "fifaRank": 1,
+              "strength": 92,
+              "style": "冠军班底、控球与关键球能力",
+              "dataStatus": "部分"
+            },
+            "awayTeam": {
+              "id": "2026-france",
+              "year": 2026,
+              "nameCn": "法国",
+              "nameEn": "France",
+              "confederation": "UEFA",
+              "groupName": "I",
+              "fifaRank": 2,
+              "strength": 93,
+              "style": "速度、身体、锋线深度",
+              "dataStatus": "部分"
+            },
+            "predictedHomeScore": 2,
+            "predictedAwayScore": 1,
+            "winProbability": 51,
+            "keyPlayers": [
+              {
+                "id": "2026-argentina-fw-1",
+                "teamId": "2026-argentina",
+                "name": "Lionel Messi",
+                "nameCn": "利昂内尔·梅西",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              },
+              {
+                "id": "2026-argentina-fw-2",
+                "teamId": "2026-argentina",
+                "name": "Nicolás Paz",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              }
+            ],
+            "explanation": "面对卫冕冠军法国，阿根廷利用主场之利及冠军心态掌控节奏。埃米利亚诺·马丁内斯的关键扑救将抵消法国队的反击威胁，凭借关键球能力险胜。"
+          },
+          {
+            "stage": "小组赛第 2 场",
+            "homeTeam": {
+              "id": "2026-england",
+              "year": 2026,
+              "nameCn": "英格兰",
+              "nameEn": "England",
+              "confederation": "UEFA",
+              "groupName": "L",
+              "fifaRank": 4,
+              "strength": 90,
+              "style": "中前场人才密度高",
+              "dataStatus": "部分"
+            },
+            "awayTeam": {
+              "id": "2026-argentina",
+              "year": 2026,
+              "nameCn": "阿根廷",
+              "nameEn": "Argentina",
+              "confederation": "CONMEBOL",
+              "groupName": "J",
+              "fifaRank": 1,
+              "strength": 92,
+              "style": "冠军班底、控球与关键球能力",
+              "dataStatus": "部分"
+            },
+            "predictedHomeScore": 1,
+            "predictedAwayScore": 2,
+            "winProbability": 54,
+            "keyPlayers": [
+              {
+                "id": "2026-argentina-fw-1",
+                "teamId": "2026-argentina",
+                "name": "Lionel Messi",
+                "nameCn": "利昂内尔·梅西",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              },
+              {
+                "id": "2026-argentina-fw-2",
+                "teamId": "2026-argentina",
+                "name": "Nicolás Paz",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              }
+            ],
+            "explanation": "客场挑战英格兰，比赛将陷入胶着。阿根廷的防守体系（奥塔门迪、利桑德罗·马丁内斯）将经受考验，利用高效的反击机会打入制胜球。"
+          },
+          {
+            "stage": "小组赛第 3 场",
+            "homeTeam": {
+              "id": "2026-argentina",
+              "year": 2026,
+              "nameCn": "阿根廷",
+              "nameEn": "Argentina",
+              "confederation": "CONMEBOL",
+              "groupName": "J",
+              "fifaRank": 1,
+              "strength": 92,
+              "style": "冠军班底、控球与关键球能力",
+              "dataStatus": "部分"
+            },
+            "awayTeam": {
+              "id": "2026-brazil",
+              "year": 2026,
+              "nameCn": "巴西",
+              "nameEn": "Brazil",
+              "confederation": "CONMEBOL",
+              "groupName": "C",
+              "fifaRank": 5,
+              "strength": 89,
+              "style": "边路天赋、个人突破",
+              "dataStatus": "部分"
+            },
+            "predictedHomeScore": 2,
+            "predictedAwayScore": 1,
+            "winProbability": 56,
+            "keyPlayers": [
+              {
+                "id": "2026-argentina-fw-1",
+                "teamId": "2026-argentina",
+                "name": "Lionel Messi",
+                "nameCn": "利昂内尔·梅西",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              },
+              {
+                "id": "2026-argentina-fw-2",
+                "teamId": "2026-argentina",
+                "name": "Nicolás Paz",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              }
+            ],
+            "explanation": "南美德比，阿根廷在控球率上占优。面对巴西的高压逼抢，冠军班底的稳定性将发挥作用，在主场观众支持下锁定胜局，以小组第一出线。"
+          },
+          {
+            "stage": "32 强",
+            "homeTeam": {
+              "id": "2026-spain",
+              "year": 2026,
+              "nameCn": "西班牙",
+              "nameEn": "Spain",
+              "confederation": "UEFA",
+              "groupName": "H",
+              "fifaRank": 8,
+              "strength": 88,
+              "style": "控球压迫、年轻边锋",
+              "dataStatus": "部分"
+            },
+            "awayTeam": {
+              "id": "2026-argentina",
+              "year": 2026,
+              "nameCn": "阿根廷",
+              "nameEn": "Argentina",
+              "confederation": "CONMEBOL",
+              "groupName": "J",
+              "fifaRank": 1,
+              "strength": 92,
+              "style": "冠军班底、控球与关键球能力",
+              "dataStatus": "部分"
+            },
+            "predictedHomeScore": 1,
+            "predictedAwayScore": 2,
+            "winProbability": 55,
+            "keyPlayers": [
+              {
+                "id": "2026-argentina-fw-1",
+                "teamId": "2026-argentina",
+                "name": "Lionel Messi",
+                "nameCn": "利昂内尔·梅西",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              },
+              {
+                "id": "2026-argentina-fw-2",
+                "teamId": "2026-argentina",
+                "name": "Nicolás Paz",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              }
+            ],
+            "explanation": "遭遇西班牙，对手将主导控球。阿根廷将采取防守反击策略，利用莫利纳和蒙铁尔的边路速度寻找突破口，再次以一球优势晋级。"
+          },
+          {
+            "stage": "16 强",
+            "homeTeam": {
+              "id": "2026-argentina",
+              "year": 2026,
+              "nameCn": "阿根廷",
+              "nameEn": "Argentina",
+              "confederation": "CONMEBOL",
+              "groupName": "J",
+              "fifaRank": 1,
+              "strength": 92,
+              "style": "冠军班底、控球与关键球能力",
+              "dataStatus": "部分"
+            },
+            "awayTeam": {
+              "id": "2026-portugal",
+              "year": 2026,
+              "nameCn": "葡萄牙",
+              "nameEn": "Portugal",
+              "confederation": "UEFA",
+              "groupName": "K",
+              "strength": 88,
+              "style": "阵容厚度强，边路和中场创造力充足",
+              "dataStatus": "部分"
+            },
+            "predictedHomeScore": 2,
+            "predictedAwayScore": 1,
+            "winProbability": 53,
+            "keyPlayers": [
+              {
+                "id": "2026-argentina-fw-1",
+                "teamId": "2026-argentina",
+                "name": "Lionel Messi",
+                "nameCn": "利昂内尔·梅西",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              },
+              {
+                "id": "2026-argentina-fw-2",
+                "teamId": "2026-argentina",
+                "name": "Nicolás Paz",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              }
+            ],
+            "explanation": "回到主场迎战葡萄牙，双方实力接近。比赛可能进入拉锯战，阿根廷在定位球或关键时刻的处理上更胜一筹，艰难过关。"
+          },
+          {
+            "stage": "8 强",
+            "homeTeam": {
+              "id": "2026-germany",
+              "year": 2026,
+              "nameCn": "德国",
+              "nameEn": "Germany",
+              "confederation": "UEFA",
+              "groupName": "E",
+              "fifaRank": 10,
+              "strength": 86,
+              "style": "组织纪律、禁区效率",
+              "dataStatus": "部分"
+            },
+            "awayTeam": {
+              "id": "2026-argentina",
+              "year": 2026,
+              "nameCn": "阿根廷",
+              "nameEn": "Argentina",
+              "confederation": "CONMEBOL",
+              "groupName": "J",
+              "fifaRank": 1,
+              "strength": 92,
+              "style": "冠军班底、控球与关键球能力",
+              "dataStatus": "部分"
+            },
+            "predictedHomeScore": 1,
+            "predictedAwayScore": 2,
+            "winProbability": 56,
+            "keyPlayers": [
+              {
+                "id": "2026-argentina-fw-1",
+                "teamId": "2026-argentina",
+                "name": "Lionel Messi",
+                "nameCn": "利昂内尔·梅西",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              },
+              {
+                "id": "2026-argentina-fw-2",
+                "teamId": "2026-argentina",
+                "name": "Nicolás Paz",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              }
+            ],
+            "explanation": "面对德国战车，这是意志力的比拼。阿根廷的中场控制力将限制德国的传切，凭借门将的神勇发挥和锋线的灵光一现挺进四强。"
+          },
+          {
+            "stage": "半决赛",
+            "homeTeam": {
+              "id": "2026-argentina",
+              "year": 2026,
+              "nameCn": "阿根廷",
+              "nameEn": "Argentina",
+              "confederation": "CONMEBOL",
+              "groupName": "J",
+              "fifaRank": 1,
+              "strength": 92,
+              "style": "冠军班底、控球与关键球能力",
+              "dataStatus": "部分"
+            },
+            "awayTeam": {
+              "id": "2026-netherlands",
+              "year": 2026,
+              "nameCn": "荷兰",
+              "nameEn": "Netherlands",
+              "confederation": "UEFA",
+              "groupName": "F",
+              "strength": 86,
+              "style": "三中卫体系成熟，边路推进强",
+              "dataStatus": "部分"
+            },
+            "predictedHomeScore": 2,
+            "predictedAwayScore": 1,
+            "winProbability": 55,
+            "keyPlayers": [
+              {
+                "id": "2026-argentina-fw-1",
+                "teamId": "2026-argentina",
+                "name": "Lionel Messi",
+                "nameCn": "利昂内尔·梅西",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              },
+              {
+                "id": "2026-argentina-fw-2",
+                "teamId": "2026-argentina",
+                "name": "Nicolás Paz",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              }
+            ],
+            "explanation": "对阵荷兰，阿根廷需提防对手的高大中锋和防守反击。主场作战的阿根廷将利用技术优势化解身体对抗，凭借更胜一筹的冠军气质杀入决赛。"
+          },
+          {
+            "stage": "决赛",
+            "homeTeam": {
+              "id": "2026-morocco",
+              "year": 2026,
+              "nameCn": "摩洛哥",
+              "nameEn": "Morocco",
+              "confederation": "CAF",
+              "groupName": "C",
+              "strength": 84,
+              "style": "低位防守、边翼卫推进和团队纪律",
+              "dataStatus": "部分"
+            },
+            "awayTeam": {
+              "id": "2026-argentina",
+              "year": 2026,
+              "nameCn": "阿根廷",
+              "nameEn": "Argentina",
+              "confederation": "CONMEBOL",
+              "groupName": "J",
+              "fifaRank": 1,
+              "strength": 92,
+              "style": "冠军班底、控球与关键球能力",
+              "dataStatus": "部分"
+            },
+            "predictedHomeScore": 1,
+            "predictedAwayScore": 2,
+            "winProbability": 58,
+            "keyPlayers": [
+              {
+                "id": "2026-argentina-fw-1",
+                "teamId": "2026-argentina",
+                "name": "Lionel Messi",
+                "nameCn": "利昂内尔·梅西",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              },
+              {
+                "id": "2026-argentina-fw-2",
+                "teamId": "2026-argentina",
+                "name": "Nicolás Paz",
+                "position": "FW",
+                "goals": 0,
+                "assists": 0,
+                "appearances": 0,
+                "radar": {
+                  "attack": 82,
+                  "creativity": 72,
+                  "defense": 42,
+                  "speed": 78,
+                  "stamina": 74,
+                  "consistency": 72
+                },
+                "note": "球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。"
+              }
+            ],
+            "explanation": "决赛面对摩洛哥，虽然对手防守顽强，但阿根廷的进攻火力和大赛经验将是决定性因素。球队将控制比赛节奏，最终捧杯，完成卫冕之路。"
+          }
+        ],
+        "assumptions": [
+          "尽管外网实时数据缺失，但基于阿根廷队'冠军班底'的底蕴（强度92）及关键球员（如Martínez、Otamendi）的大赛经验，球队具备极强的抗压能力。",
+          "分组J为'死亡之组'（含法国、英格兰、巴西），赛程极为艰难，预测基于阿根廷能凭借控球与关键球能力险胜强敌的假设。",
+          "淘汰赛阶段对手（西班牙、葡萄牙、德国等）均为世界顶级，比赛将进入阿根廷擅长的'焦灼战'模式，门将发挥将决定比赛走向。",
+          "假设梅西等核心攻击手（虽未在列表列出，但属于'冠军班底'隐含信息）能保持健康并提供关键传球。",
+          "本次冠军预测已调用 glm-4.7，并结合外网公开摘要、本地正式赛程和球员名单生成。"
+        ]
+      },
+      "updatedAt": "2026-05-31T17:34:33.822Z"
+    }
+  }
+}
