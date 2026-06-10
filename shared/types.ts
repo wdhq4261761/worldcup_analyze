@@ -18,11 +18,14 @@ export interface Team {
   confederation: string;
   groupName?: string;
   fifaRank?: number;
+  rankingMovement?: number;
   worldCupAppearances?: number;
   isChampion?: boolean;
   strength: number;
   style: string;
   dataStatus: '完整' | '部分' | '待补充';
+  logoUrl?: string;
+  flagUrl?: string;
 }
 
 export interface Player {
@@ -34,7 +37,7 @@ export interface Player {
   goals: number;
   assists: number;
   appearances: number;
-  radar: RadarValues;
+  radar?: RadarValues;
   note?: string;
 }
 
@@ -92,6 +95,62 @@ export interface GoalkeeperStat {
   goalsConceded: number;
   cleanSheets: number;
   saveRate: number;
+  psxg?: number;
+  dataSource?: string;
+}
+
+export interface PlayerXgStats {
+  playerId: string;
+  playerName: string;
+  teamId: string;
+  teamName: string;
+  totalXg: number;
+  shots: number;
+  goals: number;
+  xgPerShot: number;
+}
+
+export interface TeamXgStats {
+  teamId: string;
+  teamName: string;
+  avgXg: number;
+  avgXga: number;
+  totalXg: number;
+  totalXga: number;
+  matches: number;
+}
+
+export interface TeamHistoricalStats {
+  teamNameEn: string;
+  appearances: number;
+  winRate: number;
+  goalsForAvg: number;
+  goalsAgainstAvg: number;
+  avgGoalsFor?: number;
+  avgGoalsAgainst?: number;
+  bestResult?: string;
+  details: Array<{
+    year: number;
+    gamesPlayed: number;
+    wins: number;
+    draws: number;
+    losses: number;
+    goalsFor: number;
+    goalsAgainst: number;
+  }>;
+}
+
+export interface DataSourceStatus {
+  name: string;
+  available: boolean;
+  lastUpdated: string | null;
+  recordCount: number;
+  source: string;
+  status?: 'connected' | 'disconnected' | 'error' | 'not_configured';
+  records?: number;
+  lastSync?: string | null;
+  apiKeyConfigured?: boolean;
+  note?: string;
 }
 
 export interface YearSummary {
@@ -197,6 +256,25 @@ export interface ChampionPredictionRecord {
   strategy: string;
   prediction: PredictionResponse;
   updatedAt: string;
+}
+
+export interface FifaRankingItem {
+  rank: number;
+  teamNameEn: string;
+  teamId: string | null;
+  countryCode: string;
+  confederation: string;
+  totalPoints: number;
+  rankingMovement: number;
+  prevRank: number;
+  matches: number;
+  pubDate: string;
+}
+
+export interface FifaRankingResponse {
+  rankings: FifaRankingItem[];
+  updatedAt: string;
+  source: 'fifa-api' | 'cache' | 'fallback';
 }
 
 export interface WorldCupPayload {

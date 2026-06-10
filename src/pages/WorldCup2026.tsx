@@ -5,6 +5,8 @@ import MatchTable from '@/components/MatchTable';
 import { api } from '@/lib/api';
 import type { Match, Team } from '../../shared/types';
 
+type TeamLogoMap = Record<string, { logoUrl: string | null; flagUrl: string | null }>;
+
 const scheduleMilestones = [
   { title: '揭幕战', date: '2026-06-12 北京时间', detail: '墨西哥 vs 南非，墨西哥城体育场开赛。' },
   { title: '小组赛', date: '2026-06-12 至 2026-06-28 北京时间', detail: '48 支球队分为 12 个小组，每组 4 队进行单循环。' },
@@ -41,11 +43,13 @@ const scheduleSections = [
 export default function WorldCup2026() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
+  const [teamLogos, setTeamLogos] = useState<TeamLogoMap>({});
 
   useEffect(() => {
     Promise.all([api.teams(2026), api.matches(2026)]).then(([teamData, matchData]) => {
       setTeams(teamData);
       setMatches(matchData);
+      api.teamLogos(2026).then(setTeamLogos).catch(() => {});
     });
   }, []);
 
@@ -125,7 +129,7 @@ export default function WorldCup2026() {
                   <h3 className="whitespace-nowrap text-xl font-black text-[#E87C25]">{section.title}</h3>
                   <span className="rounded-full bg-white/75 px-3 py-1 text-sm text-[#333934]/80">{sectionMatches.length} 场</span>
                 </div>
-                <MatchTable matches={sectionMatches} teams={teams} />
+                <MatchTable matches={sectionMatches} teams={teams} showLogos={true} teamLogos={teamLogos} />
               </div>
             );
           })}

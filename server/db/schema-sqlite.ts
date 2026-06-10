@@ -147,3 +147,24 @@ export const playerCache = sqliteTable('player_cache', {
   dataJson: text('data_json').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+export const fifaRankingCache = sqliteTable('fifa_ranking_cache', {
+  id: text('id').primaryKey(),
+  rank: integer('rank').notNull(),
+  teamNameEn: text('team_name_en').notNull(),
+  confederation: text('confederation'),
+  totalPoints: real('total_points'),
+  decimalTotalPoints: real('decimal_total_points'),
+  rankingMovement: integer('ranking_movement').default(0),
+  prevRank: integer('prev_rank'),
+  matches: integer('matches'),
+  pubDate: text('pub_date'),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const playerChineseNameCache = sqliteTable('player_chinese_name_cache', {
+  nameEn: text('name_en').primaryKey(),
+  nameCn: text('name_cn').notNull(),
+  source: text('source').notNull().default('wikipedia'),
+  updatedAt: text('updated_at').notNull(),
+});

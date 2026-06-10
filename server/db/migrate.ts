@@ -23,6 +23,8 @@ export async function initDatabase() {
       `CREATE TABLE IF NOT EXISTS champion_predictions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), date TEXT NOT NULL, champion_team_id TEXT NOT NULL REFERENCES teams(id), strategy TEXT NOT NULL DEFAULT 'balanced', prediction_json TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (user_id, date))`,
       `CREATE TABLE IF NOT EXISTS match_result_updates (match_id TEXT PRIMARY KEY REFERENCES matches(id), home_score INTEGER, away_score INTEGER, winner_team_id TEXT, status TEXT NOT NULL DEFAULT '未进行', updated_at TEXT NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS player_cache (id TEXT PRIMARY KEY, year INTEGER NOT NULL, source TEXT NOT NULL, data_json TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS fifa_ranking_cache (id TEXT PRIMARY KEY, rank INTEGER NOT NULL, team_name_en TEXT NOT NULL, confederation TEXT, total_points DOUBLE PRECISION, decimal_total_points DOUBLE PRECISION, ranking_movement INTEGER DEFAULT 0, prev_rank INTEGER, matches INTEGER, pub_date TEXT, updated_at TEXT NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS player_chinese_name_cache (name_en TEXT PRIMARY KEY, name_cn TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'wikipedia', updated_at TEXT NOT NULL)`,
     ];
 
     const pgCreateIndexStatements = [
@@ -46,6 +48,8 @@ export async function initDatabase() {
       `ALTER TABLE champion_predictions DISABLE ROW LEVEL SECURITY`,
       `ALTER TABLE match_result_updates DISABLE ROW LEVEL SECURITY`,
       `ALTER TABLE player_cache DISABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE fifa_ranking_cache DISABLE ROW LEVEL SECURITY`,
+      `ALTER TABLE player_chinese_name_cache DISABLE ROW LEVEL SECURITY`,
     ];
 
     for (const stmt of pgCreateTableStatements) {
@@ -86,6 +90,8 @@ export async function initDatabase() {
     `CREATE TABLE IF NOT EXISTS champion_predictions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), date TEXT NOT NULL, champion_team_id TEXT NOT NULL REFERENCES teams(id), strategy TEXT NOT NULL DEFAULT 'balanced', prediction_json TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (user_id, date))`,
     `CREATE TABLE IF NOT EXISTS match_result_updates (match_id TEXT PRIMARY KEY REFERENCES matches(id), home_score INTEGER, away_score INTEGER, winner_team_id TEXT, status TEXT NOT NULL DEFAULT '未进行', updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS player_cache (id TEXT PRIMARY KEY, year INTEGER NOT NULL, source TEXT NOT NULL, data_json TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS fifa_ranking_cache (id TEXT PRIMARY KEY, rank INTEGER NOT NULL, team_name_en TEXT NOT NULL, confederation TEXT, total_points REAL, decimal_total_points REAL, ranking_movement INTEGER DEFAULT 0, prev_rank INTEGER, matches INTEGER, pub_date TEXT, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS player_chinese_name_cache (name_en TEXT PRIMARY KEY, name_cn TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'wikipedia', updated_at TEXT NOT NULL)`,
   ];
 
   const createIndexStatements = [

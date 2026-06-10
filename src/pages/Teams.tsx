@@ -10,6 +10,8 @@ const yearTabs = [
   { year: 2022, label: '2022 卡塔尔', hint: 'FIFA 官方缓存' },
 ];
 
+type TeamLogoMap = Record<string, { logoUrl: string; flagUrl: string }>;
+
 export default function Teams() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialYear = searchParams.get('year') === '2022' ? 2022 : 2026;
@@ -18,6 +20,7 @@ export default function Teams() {
   const [selected, setSelected] = useState('');
   const [players, setPlayers] = useState<Player[]>([]);
   const [sourceStatus, setSourceStatus] = useState<BaiduSourceStatus | WorldCup2026SourceStatus | null>(null);
+  const [teamLogos, setTeamLogos] = useState<TeamLogoMap>({});
 
   useEffect(() => {
     api.teams(year).then((items) => {
@@ -43,6 +46,22 @@ export default function Teams() {
   useEffect(() => {
     if (selected) api.team(selected).then((data) => setPlayers(data.players));
   }, [selected]);
+
+  useEffect(() => {
+    if (!teams.length) return;
+    const fetchLogos = async () => {
+      const logoMap: TeamLogoMap = {};
+      await Promise.all(
+        teams.map((team) =>
+          api.teamLogo(team.id)
+            .then((data) => { logoMap[team.id] = data; })
+            .catch(() => {})
+        )
+      );
+      setTeamLogos(logoMap);
+    };
+    fetchLogos();
+  }, [teams]);
 
   const team = useMemo(() => teams.find((item) => item.id === selected), [teams, selected]);
 
@@ -86,15 +105,27 @@ export default function Teams() {
             {teams.map((item) => (
               <button key={item.id} onClick={() => setSelected(item.id)} className={`w-full rounded-3xl p-4 text-left transition ${selected === item.id ? 'bg-[#E87C25] text-white' : 'bg-white/65 hover:bg-white/[0.1]'}`}>
                 <div className="flex items-center justify-between">
-                  <span className="text-lg font-black">{item.nameCn}</span>
-                  <span className="text-sm">{year === 2026 && item.fifaRank ? `WR${item.fifaRank}` : `强度 ${item.strength}`}</span>
+                  <span className="flex items-center gap-2 text-lg font-black">
+                    {teamLogos[item.id]?.flagUrl && <img src={teamLogos[item.id].flagUrl} alt="" className="inline-block h-6 w-6 rounded-sm object-cover" />}
+                    {item.nameCn}
+                  </span>
+                  <span className="text-sm">
+                    {year === 2026 && item.fifaRank ? (
+                      <>
+                        WR{item.fifaRank}
+                        {item.rankingMovement != null && item.rankingMovement > 0 && <span className="ml-1 text-green-500">↑{item.rankingMovement}</span>}
+                        {item.rankingMovement != null && item.rankingMovement < 0 && <span className="ml-1 text-red-500">↓{Math.abs(item.rankingMovement)}</span>}
+                        {item.rankingMovement != null && item.rankingMovement === 0 && <span className="ml-1 text-gray-400">→</span>}
+                      </>
+                    ) : year === 2026 ? `强度 ${item.strength}` : `强度 ${item.strength}`}
+                  </span>
                 </div>
                 <p className="mt-2 text-sm opacity-80">{item.style}</p>
               </button>
             ))}
           </div>
         </GlassCard>
-        {team && <TeamPanel team={team} players={players} />}
+        {team && <TeamPanel team={team} players={players} flagUrl={teamLogos[team.id]?.flagUrl} />}
       </div>
     </div>
   );

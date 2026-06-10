@@ -15,6 +15,14 @@ type Draft = {
 
 const emptyDraft: Draft = { predictedHomeScore: '', predictedAwayScore: '' };
 
+type TeamLogoMap = Record<string, { logoUrl: string | null; flagUrl: string | null }>;
+
+const FlagIcon = ({ teamId, teamLogos }: { teamId: string; teamLogos: TeamLogoMap }) => {
+  const flagUrl = teamLogos[teamId]?.flagUrl;
+  if (!flagUrl) return null;
+  return <img src={flagUrl} alt="" className="mr-1 inline-block h-5 w-5 rounded-sm object-cover align-middle" />;
+};
+
 export default function DailyPredictions() {
   const { user } = useAuth();
   const [teams, setTeams] = useState<Team[]>([]);
@@ -25,6 +33,7 @@ export default function DailyPredictions() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [savingId, setSavingId] = useState('');
   const [analyzingId, setAnalyzingId] = useState('');
+  const [teamLogos, setTeamLogos] = useState<TeamLogoMap>({});
 
   useEffect(() => {
     const canLoadUserData = user?.role === 'user';
@@ -48,6 +57,7 @@ export default function DailyPredictions() {
           predictedAwayScore: prediction?.predictedAwayScore?.toString() ?? '',
         }];
       })));
+      api.teamLogos(2026).then(setTeamLogos).catch(() => {});
     });
   }, [user]);
 
@@ -195,7 +205,7 @@ export default function DailyPredictions() {
                             <td className="px-4 py-4 text-[#333934]/80">{match.kickoffBeijing.slice(11)}</td>
                             <td className="px-4 py-4"><span className="rounded-full bg-[#58B95F]/10 px-3 py-1 text-[#2D7D32]">{match.stage}</span></td>
                             <td className="px-4 py-4 font-semibold">
-                              {teamName(match.homeTeamId)} vs {teamName(match.awayTeamId)}
+                              <FlagIcon teamId={match.homeTeamId} teamLogos={teamLogos} />{teamName(match.homeTeamId)} vs <FlagIcon teamId={match.awayTeamId} teamLogos={teamLogos} />{teamName(match.awayTeamId)}
                               {!canAnalyze && <p className="mt-2 text-xs text-[#333934]/50">对阵国家确认后开放智能预测</p>}
                             </td>
                             <td className="px-4 py-4">

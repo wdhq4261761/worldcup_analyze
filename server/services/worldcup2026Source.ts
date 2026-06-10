@@ -1,6 +1,8 @@
 import type { DataStatusItem, Match, Player, PlayerPosition, RadarValues, Team } from '../../shared/types.js';
 import { matches as localMatches, players as localPlayers, teams as localTeams } from '../data/worldcupData.js';
 import { getChinesePlayerName } from './playerChineseNames.js';
+import { getEnrichedChineseName } from './playerChineseNameEnricher.js';
+import { getPlayerRadar } from './playerRadarService.js';
 import { applyWorldCup2026Results } from './worldcup2026Results.js';
 import * as repo from '../db/repo.js';
 
@@ -99,19 +101,15 @@ const htmlToText = (html: string) => html
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const normalizeName = (name: string) => name.replace(/[·\s'’.-]/g, '').toLowerCase();
 
-const radarByPosition = (position: PlayerPosition): RadarValues => {
-  const base = {
-    GK: { attack: 18, creativity: 45, defense: 84, speed: 62, stamina: 74, consistency: 78 },
-    DF: { attack: 48, creativity: 58, defense: 80, speed: 70, stamina: 78, consistency: 74 },
-    MF: { attack: 68, creativity: 76, defense: 68, speed: 72, stamina: 80, consistency: 76 },
-    FW: { attack: 82, creativity: 72, defense: 42, speed: 78, stamina: 74, consistency: 72 },
-  } satisfies Record<PlayerPosition, RadarValues>;
-  return base[position];
+const radarByPosition = (_position: PlayerPosition, _name: string): RadarValues | undefined => {
+  return undefined;
 };
 
 const playerFromName = (teamId: string, name: string, position: PlayerPosition, index: number): Player => {
   const local = localPlayers.find((player) => player.teamId === teamId && normalizeName(player.name) === normalizeName(name));
   if (local) return { ...local, nameCn: local.nameCn ?? getChinesePlayerName(local.name) };
+  // 注意：getEnrichedChineseName 是异步的，这里先尝试静态表
+  // enriched 缓存会在 loadOlympicsPlayers 的后处理阶段被应用
   return {
     id: `${teamId}-${position.toLowerCase()}-${index}`,
     teamId,
@@ -121,8 +119,7 @@ const playerFromName = (teamId: string, name: string, position: PlayerPosition, 
     goals: 0,
     assists: 0,
     appearances: 0,
-    radar: radarByPosition(position),
-    note: '球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图为赛前模型评分，后续可接入官方赛事统计。',
+    note: '球员姓名来自 Olympics.com 2026 世界杯名单页面；进球、助攻和雷达图需通过 API-Football 获取真实赛事数据。',
   };
 };
 
@@ -141,7 +138,8 @@ async function readSaved2026Players() {
   const cached = await repo.getPlayerCache(2026, 'olympics');
   if (!cached) return undefined;
   const players = cached as Player[];
-  return players.length > 100 ? players : undefined;
+  if (players.length <= 100) return undefined;
+  return players;
 }
 
 async function writeSaved2026Players(players: Player[]) {
@@ -164,6 +162,47 @@ function mergePlayers(existing: Player[], incoming: Player[]) {
     byId.set(player.id, player);
   });
   return [...byId.values()];
+}
+
+/** 清除模板生成的雷达值，只保留 API-Football 真实数据 */
+function stripTemplateRadar(players: Player[]): Player[] {
+  return players.map((player) => {
+    // 保留来自 API-Football 的真实雷达值
+    if (player.note?.includes('API-Football')) return player;
+    // 保留 worldcupData.ts 中手工编写的球星雷达值（这些球员的 note 包含 "赛前模型评分"）
+    if (localPlayers.some((lp) => lp.teamId === player.teamId && normalizeName(lp.name) === normalizeName(player.name))) return player;
+    // 清除其他所有雷达值（来自旧缓存的模板数据）
+    if (player.radar) {
+      const { radar, ...rest } = player;
+      return rest as Player;
+    }
+    return player;
+  });
+}
+
+/** 尝试用 API-Football 真实数据替换球员雷达值 */
+async function enhanceRadarFromCache(players: Player[]): Promise<Player[]> {
+  return Promise.all(players.map(async (player) => {
+    // 已有雷达数据（来自本地手工编写或之前的 API-Football 缓存），保留
+    if (player.radar) return player;
+    const realRadar = await getPlayerRadar(player.teamId, player.name);
+    if (realRadar) {
+      return { ...player, radar: realRadar, note: (player.note ?? '') + '；雷达值来自 API-Football 真实赛事统计。' };
+    }
+    return player;
+  }));
+}
+
+/** 用 enriched 缓存补充缺失的中文名 */
+async function enhanceChineseNamesFromCache(players: Player[]): Promise<Player[]> {
+  return Promise.all(players.map(async (player) => {
+    if (player.nameCn) return player;
+    const enrichedName = await getEnrichedChineseName(player.name);
+    if (enrichedName) {
+      return { ...player, nameCn: enrichedName };
+    }
+    return player;
+  }));
 }
 
 function sectionPlayers(segment: string, label: string, nextLimit: number) {
@@ -208,20 +247,30 @@ async function loadOlympicsPlayers() {
   if (rosterCache && now - rosterCache.checkedAt < 1000 * 60 * 60) return rosterCache;
   const savedPlayers = await readSaved2026Players();
   if (savedPlayers && incompleteTeams(savedPlayers).length === 0) {
-    rosterCache = { checkedAt: now, players: savedPlayers, live: true, message: `已从本机缓存读取 ${savedPlayers.length} 条 2026 球员名单记录。` };
+    // 清除旧缓存中的模板雷达值，再尝试用 API-Football 真实数据替换
+    const stripped = stripTemplateRadar(savedPlayers);
+    const radarEnhanced = await enhanceRadarFromCache(stripped);
+    const enhanced = await enhanceChineseNamesFromCache(radarEnhanced);
+    rosterCache = { checkedAt: now, players: enhanced, live: true, message: `已从本机缓存读取 ${enhanced.length} 条 2026 球员名单记录。` };
     return rosterCache;
   }
 
   try {
     const parsed = await fetchOlympicsPlayers();
     const players = savedPlayers ? mergePlayers(savedPlayers, parsed) : parsed;
-    await writeSaved2026Players(players);
-    const shortTeams = incompleteTeams(players).length;
-    rosterCache = { checkedAt: now, players, live: true, message: `已从 Olympics.com 解析并缓存 ${players.length} 条 2026 球员名单记录；仍有 ${shortTeams} 个国家不足 26 人，会在每天 06:00 继续更新。` };
+    const stripped = stripTemplateRadar(players);
+    const radarEnhanced = await enhanceRadarFromCache(stripped);
+    const enhanced = await enhanceChineseNamesFromCache(radarEnhanced);
+    await writeSaved2026Players(enhanced);
+    const shortTeams = incompleteTeams(enhanced).length;
+    rosterCache = { checkedAt: now, players: enhanced, live: true, message: `已从 Olympics.com 解析并缓存 ${enhanced.length} 条 2026 球员名单记录；仍有 ${shortTeams} 个国家不足 26 人，会在每天 06:00 继续更新。` };
     return rosterCache;
   } catch (error) {
     const players = savedPlayers ?? localPlayers.filter((player) => player.teamId.startsWith('2026-')).map((player) => ({ ...player, nameCn: player.nameCn ?? getChinesePlayerName(player.name) }));
-    rosterCache = { checkedAt: now, players, live: false, message: `Olympics.com 抓取失败：${error instanceof Error ? error.message : '未知错误'}，已使用${savedPlayers ? '本机缓存' : '本地球员数据'}。` };
+    const stripped = stripTemplateRadar(players);
+    const radarEnhanced = await enhanceRadarFromCache(stripped);
+    const enhanced = await enhanceChineseNamesFromCache(radarEnhanced);
+    rosterCache = { checkedAt: now, players: enhanced, live: false, message: `Olympics.com 抓取失败：${error instanceof Error ? error.message : '未知错误'}，已使用${savedPlayers ? '本机缓存' : '本地球员数据'}。` };
     return rosterCache;
   }
 }

@@ -1,11 +1,11 @@
-import { HardDrive, UploadCloud, UsersRound } from 'lucide-react';
+import { HardDrive, RefreshCw, UploadCloud, UsersRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GlassCard } from '@/components/GlassCard';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { resolveTeamName } from '@/lib/matchLabels';
-import type { AdminPredictionUser, AdminUserPredictionRow, DataStatusItem, Team } from '../../shared/types';
+import type { AdminPredictionUser, AdminUserPredictionRow, DataStatusItem, DataSourceStatus, FifaRankingResponse, Team } from '../../shared/types';
 
 export default function AdminData() {
   const { user } = useAuth();
@@ -15,6 +15,14 @@ export default function AdminData() {
   const [selectedUser, setSelectedUser] = useState<AdminPredictionUser | null>(null);
   const [predictions, setPredictions] = useState<AdminUserPredictionRow[]>([]);
   const [message, setMessage] = useState('');
+  const [rankingData, setRankingData] = useState<FifaRankingResponse | null>(null);
+  const [refreshingRankings, setRefreshingRankings] = useState(false);
+  const [importingGoalkeepers, setImportingGoalkeepers] = useState(false);
+  const [importingXg, setImportingXg] = useState(false);
+  const [syncingLogos, setSyncingLogos] = useState(false);
+  const [refreshingRadar, setRefreshingRadar] = useState(false);
+  const [enrichingChineseNames, setEnrichingChineseNames] = useState(false);
+  const [dataSourceStatuses, setDataSourceStatuses] = useState<DataSourceStatus[]>([]);
 
   useEffect(() => {
     if (user?.role !== 'admin') return;
@@ -23,6 +31,8 @@ export default function AdminData() {
       setUsers(userData);
       setTeams(teamData);
     });
+    api.rankings().then(setRankingData).catch(() => {});
+    api.dataSourceStatus().then(setDataSourceStatuses).catch(() => {});
   }, [user]);
 
   const selectUser = async (item: AdminPredictionUser) => {
@@ -33,6 +43,81 @@ export default function AdminData() {
   const recompute = async () => {
     const data = await api.adminRecompute();
     setMessage(data.message);
+  };
+
+  const refreshRankings = async () => {
+    setRefreshingRankings(true);
+    try {
+      await api.adminRefreshRankings();
+      const data = await api.rankings();
+      setRankingData(data);
+    } finally {
+      setRefreshingRankings(false);
+    }
+  };
+
+  const importGoalkeepers = async () => {
+    setImportingGoalkeepers(true);
+    try {
+      const data = await api.adminImportGoalkeepers();
+      setMessage(`门将数据导入完成，共导入 ${data.imported} 条记录`);
+      const statusData = await api.dataStatus();
+      setItems(statusData);
+    } catch (error) {
+      setMessage(`导入门将数据失败：${error instanceof Error ? error.message : '未知错误'}`);
+    } finally {
+      setImportingGoalkeepers(false);
+    }
+  };
+
+  const importXg = async () => {
+    setImportingXg(true);
+    try {
+      const data = await api.adminImportXg();
+      setMessage(`xG 数据导入完成，共导入 ${data.imported} 条记录`);
+      const statusData = await api.dataStatus();
+      setItems(statusData);
+    } catch (error) {
+      setMessage(`导入 xG 数据失败：${error instanceof Error ? error.message : '未知错误'}`);
+    } finally {
+      setImportingXg(false);
+    }
+  };
+
+  const syncLogos = async () => {
+    setSyncingLogos(true);
+    try {
+      const data = await api.adminSyncLogos();
+      setMessage(`队徽同步完成，共同步 ${data.synced} 条`);
+    } catch (error) {
+      setMessage(`同步队徽失败：${error instanceof Error ? error.message : '未知错误'}`);
+    } finally {
+      setSyncingLogos(false);
+    }
+  };
+
+  const refreshRadar = async () => {
+    setRefreshingRadar(true);
+    try {
+      const data = await api.adminRefreshRadar();
+      setMessage(`雷达数据刷新完成：获取 ${data.fetched} 条，缓存 ${data.cached} 条，失败 ${data.failed} 条`);
+    } catch (error) {
+      setMessage(`刷新雷达数据失败：${error instanceof Error ? error.message : '未知错误'}`);
+    } finally {
+      setRefreshingRadar(false);
+    }
+  };
+
+  const enrichChineseNamesAction = async () => {
+    setEnrichingChineseNames(true);
+    try {
+      const data = await api.adminEnrichChineseNames();
+      setMessage(`中文名扩充完成：共 ${data.total} 名球员，已有 ${data.alreadyHad} 个中文名，新找到 ${data.found} 个，未找到 ${data.notFound.length} 个`);
+    } catch (error) {
+      setMessage(`扩充中文名失败：${error instanceof Error ? error.message : '未知错误'}`);
+    } finally {
+      setEnrichingChineseNames(false);
+    }
   };
 
   if (!user) {
@@ -53,6 +138,22 @@ export default function AdminData() {
       </GlassCard>
     );
   }
+
+  const sourceStatusColor = (source: DataSourceStatus) => {
+    if (source.status === 'connected') return 'bg-[#2D7D32]/15 text-[#2D7D32]';
+    if (source.status === 'error') return 'bg-red-400/15 text-red-200';
+    if (source.status === 'not_configured') return 'bg-[#333934]/15 text-[#333934]/65';
+    if (!source.available) return 'bg-[#E87C25]/15 text-[#E87C25]';
+    return 'bg-[#2D7D32]/15 text-[#2D7D32]';
+  };
+
+  const sourceStatusLabel = (source: DataSourceStatus) => {
+    if (source.status === 'connected') return '已连接';
+    if (source.status === 'disconnected') return '未连接';
+    if (source.status === 'error') return '错误';
+    if (source.status === 'not_configured') return '未配置';
+    return source.available ? '可用' : '不可用';
+  };
 
   return (
     <div className="space-y-6">
@@ -84,7 +185,125 @@ export default function AdminData() {
             <p className="mt-3 text-sm text-[#333934]/65">{item.note}</p>
           </GlassCard>
         ))}
+        <GlassCard>
+          <div className="flex items-center justify-between gap-4">
+            <h3 className="text-lg font-black">FIFA 排名</h3>
+            <span className="rounded-full bg-[#2D7D32]/15 px-3 py-1 text-sm text-[#2D7D32]">{rankingData ? rankingData.source : '加载中'}</span>
+          </div>
+          <p className="mt-3 text-sm text-[#333934]/80">记录数：{rankingData ? rankingData.rankings.length : '-'} · 更新：{rankingData ? rankingData.updatedAt : '-'}</p>
+          <p className="mt-3 text-sm text-[#333934]/65">FIFA 世界排名数据，来源于 FIFA 官方 API。</p>
+          <button
+            onClick={refreshRankings}
+            disabled={refreshingRankings}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#2D7D32] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#256b28] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <RefreshCw size={16} className={refreshingRankings ? 'animate-spin' : ''} />
+            {refreshingRankings ? '刷新中...' : '刷新排名'}
+          </button>
+        </GlassCard>
+        <GlassCard>
+          <div className="flex items-center justify-between gap-4">
+            <h3 className="text-lg font-black">门将统计</h3>
+            <span className="rounded-full bg-[#2D7D32]/15 px-3 py-1 text-sm text-[#2D7D32]">StatsBomb / FBref</span>
+          </div>
+          <p className="mt-3 text-sm text-[#333934]/80">门将高级数据（PSxG 等），来源于 StatsBomb 和 FBref。</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button
+              onClick={importGoalkeepers}
+              disabled={importingGoalkeepers}
+              className="inline-flex items-center gap-2 rounded-full bg-[#2D7D32] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#256b28] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <UploadCloud size={16} className={importingGoalkeepers ? 'animate-spin' : ''} />
+              {importingGoalkeepers ? '导入中...' : '导入门将数据'}
+            </button>
+            <button
+              onClick={importXg}
+              disabled={importingXg}
+              className="inline-flex items-center gap-2 rounded-full bg-[#E87C25] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#d96f1f] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <UploadCloud size={16} className={importingXg ? 'animate-spin' : ''} />
+              {importingXg ? '导入中...' : '导入 xG 数据'}
+            </button>
+          </div>
+        </GlassCard>
+        <GlassCard>
+          <div className="flex items-center justify-between gap-4">
+            <h3 className="text-lg font-black">API-Football 队徽</h3>
+            <span className="rounded-full bg-[#2D7D32]/15 px-3 py-1 text-sm text-[#2D7D32]">API-Football</span>
+          </div>
+          <p className="mt-3 text-sm text-[#333934]/80">国家队队徽和国旗图片，来源于 API-Football。</p>
+          <button
+            onClick={syncLogos}
+            disabled={syncingLogos}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#2D7D32] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#256b28] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <RefreshCw size={16} className={syncingLogos ? 'animate-spin' : ''} />
+            {syncingLogos ? '同步中...' : '同步队徽'}
+          </button>
+        </GlassCard>
+        <GlassCard>
+          <div className="flex items-center justify-between gap-4">
+            <h3 className="text-lg font-black">球员雷达数据</h3>
+            <span className="rounded-full bg-[#E87C25]/15 px-3 py-1 text-sm text-[#E87C25]">API-Football</span>
+          </div>
+          <p className="mt-3 text-sm text-[#333934]/80">球员6维雷达图真实赛事统计数据（进攻/创造/防守/速度/体能/稳定），来源于 API-Football。</p>
+          <p className="mt-2 text-xs text-[#333934]/50">需要配置 API_FOOTBALL_KEY 环境变量；免费版每日100次请求，48支球队约需48次。</p>
+          <button
+            onClick={refreshRadar}
+            disabled={refreshingRadar}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#E87C25] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#d96f1f] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <RefreshCw size={16} className={refreshingRadar ? 'animate-spin' : ''} />
+            {refreshingRadar ? '刷新中...' : '刷新雷达数据'}
+          </button>
+        </GlassCard>
+        <GlassCard>
+          <div className="flex items-center justify-between gap-4">
+            <h3 className="text-lg font-black">球员中文名扩充</h3>
+            <span className="rounded-full bg-[#2D7D32]/15 px-3 py-1 text-sm text-[#2D7D32]">中文维基百科</span>
+          </div>
+          <p className="mt-3 text-sm text-[#333934]/80">利用中文维基百科 API 批量查询 2026 世界杯球员中文名，补充静态对照表中缺失的条目。</p>
+          <p className="mt-2 text-xs text-[#333934]/50">查询结果保存到数据库缓存，不修改源代码文件；请求间隔 200ms，约需数分钟完成。</p>
+          <button
+            onClick={enrichChineseNamesAction}
+            disabled={enrichingChineseNames}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#2D7D32] px-5 py-2 text-sm font-bold text-white transition hover:bg-[#256b28] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <RefreshCw size={16} className={enrichingChineseNames ? 'animate-spin' : ''} />
+            {enrichingChineseNames ? '扩充中...' : '扩充中文名'}
+          </button>
+        </GlassCard>
       </div>
+
+      <GlassCard>
+        <div className="mb-5 flex items-center gap-3">
+          <HardDrive className="text-[#2D7D32]" />
+          <h2 className="text-2xl font-black">数据源状态</h2>
+        </div>
+        {dataSourceStatuses.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {dataSourceStatuses.map((source) => (
+              <div key={source.name} className="rounded-3xl border border-white/80 bg-white/75 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-black">{source.name}</h3>
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${sourceStatusColor(source)}`}>
+                    {sourceStatusLabel(source)}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-[#333934]/80">记录数：{source.records ?? source.recordCount}</p>
+                {(source.lastSync ?? source.lastUpdated) && <p className="mt-1 text-sm text-[#333934]/65">上次同步：{source.lastSync ?? source.lastUpdated}</p>}
+                {source.apiKeyConfigured != null && (
+                  <p className="mt-1 text-sm text-[#333934]/65">API Key：{source.apiKeyConfigured ? '已配置' : '未配置'}</p>
+                )}
+                {source.note && <p className="mt-2 text-xs text-[#333934]/50">{source.note}</p>}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-[#333934]/65">数据源状态加载中...</p>
+        )}
+      </GlassCard>
+
       <GlassCard>
         <div className="mb-5 flex items-center gap-3">
           <UsersRound className="text-[#2D7D32]" />

@@ -12,6 +12,16 @@ import { worldCup2018Matches, worldCup2018Teams } from '../services/worldcup2018
 import { worldCup2022Matches } from '../services/worldcup2022Matches.js';
 import { getWorldCup2026Standings, listWorldCup2026ResultUpdates, refreshWorldCup2026Results, saveWorldCup2026ResultUpdate } from '../services/worldcup2026Results.js';
 import { checkWorldCup2026Source, getAllWorldCup2026Players, getWorldCup2026DataStatus, getWorldCup2026Matches, getWorldCup2026Players, getWorldCup2026Teams, refreshWorldCup2026Players } from '../services/worldcup2026Source.js';
+import { fetchFifaRankings, getFifaRankingStatus } from '../services/fifaRankingSource.js';
+import { extractPlayerXgStats, extractTeamXgStats } from '../services/statsbombSource.js';
+import { importGoalkeeperStatsFromStatsBomb, importGoalkeeperStatsFromFbref, importXgStats } from '../services/goalkeeperImportService.js';
+import { getFootballDataSourceStatus, initFootballDataSource } from '../services/footballDataOrgSource.js';
+import { calculateHistoricalWinRate, getWorldCupAppearances, calculateHistoricalGoalAvg, getTeamHistoricalDetails, isKaggleDataAvailable } from '../services/kaggleSource.js';
+import { getApiFootballStatus } from '../services/apiFootballSource.js';
+import { getTeamLogo, syncAllLogos, getLogoCacheStatus } from '../services/teamLogoService.js';
+import { refreshPlayerRadarFromApi, getRadarDataStatus } from '../services/playerRadarService.js';
+import { enrichChineseNames, getEnrichedChineseNameStatus } from '../services/playerChineseNameEnricher.js';
+import type { DataSourceStatus, TeamHistoricalStats } from '../../shared/types.js';
 
 const router = Router();
 
@@ -80,6 +90,21 @@ router.get('/matches', async (req, res) => {
 router.get('/teams', (req, res) => {
   const year = req.query.year ? Number(req.query.year) : undefined;
   res.json(teamsForYear(year));
+});
+
+// ── 球队 Logo (Phase 4) ──────────────────────────────────────────────
+
+// 注意：批量接口必须放在动态路由 :teamId 之前，否则 "logos" 会被当作 teamId 匹配
+router.get('/teams/logos', (req, res) => {
+  const year = req.query.year ? Number(req.query.year) : 2026;
+  const teams = getWorldCup2026Teams();
+  const result: Record<string, { logoUrl: string | null; flagUrl: string | null }> = {};
+  for (const team of teams) {
+    if (team.id.startsWith(`${year}-`)) {
+      result[team.id] = getTeamLogo(team.id);
+    }
+  }
+  res.json(result);
 });
 
 router.get('/teams/:teamId', async (req, res) => {
@@ -245,6 +270,244 @@ router.post('/daily-predictions/:matchId/analyze', requireUser, async (req: Auth
     res.json({ ...saved, usage: nextUsage });
   } catch (error) {
     res.status(404).json({ error: error instanceof Error ? error.message : '分析失败' });
+  }
+});
+
+// ── FIFA 排名 ────────────────────────────────────────────────────────
+
+router.get('/rankings', async (_req, res) => {
+  const rankingResponse = await fetchFifaRankings();
+  res.json(rankingResponse);
+});
+
+router.post('/admin/rankings/refresh', requireAdmin, async (_req, res) => {
+  try {
+    const rankingResponse = await fetchFifaRankings(true);
+    res.json({ ...rankingResponse, status: getFifaRankingStatus() });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : '刷新排名失败' });
+  }
+});
+
+// ── xG 统计 (Phase 2) ────────────────────────────────────────────────
+
+router.get('/stats/xg', (req, res) => {
+  const year = req.query.year ? Number(req.query.year) : 2022;
+  const competitionId = 43;
+  const seasonId = year === 2022 ? 106 : 0;
+
+  if (seasonId === 0) {
+    res.json({ playerXg: [], teamXg: [] });
+    return;
+  }
+
+  try {
+    const playerXg = extractPlayerXgStats(competitionId, seasonId);
+    const teamXg = extractTeamXgStats(competitionId, seasonId);
+    res.json({ playerXg, teamXg });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : '获取 xG 统计失败' });
+  }
+});
+
+router.post('/admin/import/goalkeepers', requireAdmin, async (req, res) => {
+  const year = req.body?.year ? Number(req.body.year) : 2022;
+  try {
+    const sbResult = await importGoalkeeperStatsFromStatsBomb(year);
+    const fbResult = await importGoalkeeperStatsFromFbref(year);
+    res.json({
+      statsBomb: sbResult,
+      fbref: fbResult,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : '导入守门员数据失败' });
+  }
+});
+
+router.post('/admin/import/xg', requireAdmin, async (req, res) => {
+  const year = req.body?.year ? Number(req.body.year) : 2022;
+  try {
+    const result = await importXgStats(year);
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : '导入 xG 数据失败' });
+  }
+});
+
+// ── 历史数据 (Phase 3) ───────────────────────────────────────────────
+
+router.get('/historical/win-rate', (req, res) => {
+  const team = req.query.team?.toString();
+  if (!team) {
+    res.status(400).json({ error: '缺少 team 参数' });
+    return;
+  }
+
+  const winRate = calculateHistoricalWinRate(team);
+  const appearances = getWorldCupAppearances(team);
+  const goalAvg = calculateHistoricalGoalAvg(team);
+  const details = getTeamHistoricalDetails(team);
+
+  const stats: TeamHistoricalStats = {
+    teamNameEn: team,
+    appearances,
+    winRate,
+    goalsForAvg: goalAvg.goalsForAvg,
+    goalsAgainstAvg: goalAvg.goalsAgainstAvg,
+    avgGoalsFor: goalAvg.goalsForAvg,
+    avgGoalsAgainst: goalAvg.goalsAgainstAvg,
+    details,
+  };
+
+  res.json(stats);
+});
+
+router.get('/historical/appearances', (req, res) => {
+  const team = req.query.team?.toString();
+  if (!team) {
+    res.status(400).json({ error: '缺少 team 参数' });
+    return;
+  }
+
+  const appearances = getWorldCupAppearances(team);
+  const details = getTeamHistoricalDetails(team);
+
+  res.json({ teamNameEn: team, appearances, details });
+});
+
+router.get('/sources/status', (_req, res) => {
+  initFootballDataSource();
+
+  const footballDataStatus = getFootballDataSourceStatus();
+  const apiFootballStatus = getApiFootballStatus();
+  const logoStatus = getLogoCacheStatus();
+
+  const sources: DataSourceStatus[] = [
+    {
+      name: 'StatsBomb Open Data',
+      available: true,
+      lastUpdated: null,
+      recordCount: 0,
+      source: 'local',
+      status: 'connected',
+      records: 0,
+      lastSync: null,
+      apiKeyConfigured: true,
+      note: '本地 StatsBomb 开放数据',
+    },
+    {
+      name: 'FBref',
+      available: true,
+      lastUpdated: null,
+      recordCount: 0,
+      source: 'local',
+      status: 'connected',
+      records: 0,
+      lastSync: null,
+      apiKeyConfigured: true,
+      note: '本地 FBref 导出数据',
+    },
+    {
+      name: 'Football-Data.org',
+      available: footballDataStatus.configured,
+      lastUpdated: footballDataStatus.lastFetched,
+      recordCount: footballDataStatus.matchesCached ? 1 : 0,
+      source: 'api',
+      status: footballDataStatus.configured ? 'connected' : 'not_configured',
+      records: footballDataStatus.matchesCached ? 1 : 0,
+      lastSync: footballDataStatus.lastFetched,
+      apiKeyConfigured: footballDataStatus.configured,
+      note: 'Football-Data.org API',
+    },
+    {
+      name: 'Kaggle Historical',
+      available: isKaggleDataAvailable(),
+      lastUpdated: null,
+      recordCount: 0,
+      source: 'local',
+      status: isKaggleDataAvailable() ? 'connected' : 'disconnected',
+      records: 0,
+      lastSync: null,
+      apiKeyConfigured: true,
+      note: 'Kaggle 历史数据 CSV',
+    },
+    {
+      name: 'API-Football',
+      available: apiFootballStatus.configured,
+      lastUpdated: null,
+      recordCount: apiFootballStatus.dailyUsed,
+      source: 'api',
+      status: apiFootballStatus.configured ? 'connected' : 'not_configured',
+      records: apiFootballStatus.dailyUsed,
+      lastSync: null,
+      apiKeyConfigured: apiFootballStatus.configured,
+      note: `每日配额 ${apiFootballStatus.dailyQuota}，已用 ${apiFootballStatus.dailyUsed}`,
+    },
+    {
+      name: 'Team Logos',
+      available: logoStatus.cached > 0,
+      lastUpdated: null,
+      recordCount: logoStatus.cached,
+      source: 'cache',
+      status: logoStatus.cached > 0 ? 'connected' : 'disconnected',
+      records: logoStatus.cached,
+      lastSync: null,
+      apiKeyConfigured: true,
+      note: `已缓存 ${logoStatus.cached}/${logoStatus.total}`,
+    },
+  ];
+
+  res.json(sources);
+});
+
+// ── 球队 Logo 单个查询 ─────────────────────────────────────────────
+
+router.get('/teams/:teamId/logo', (req, res) => {
+  const { logoUrl, flagUrl } = getTeamLogo(req.params.teamId);
+  res.json({ teamId: req.params.teamId, logoUrl, flagUrl });
+});
+
+router.post('/admin/sync-logos', requireAdmin, async (_req, res) => {
+  try {
+    const result = await syncAllLogos();
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : '同步 Logo 失败' });
+  }
+});
+
+// ── 球员雷达数据 (API-Football) ──────────────────────────────────────
+
+router.post('/admin/refresh-radar', requireAdmin, async (_req, res) => {
+  try {
+    const result = await refreshPlayerRadarFromApi();
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : '刷新雷达数据失败' });
+  }
+});
+
+router.get('/radar/status', (_req, res) => {
+  res.json(getRadarDataStatus());
+});
+
+// ── 球员中文名扩充 (维基百科) ────────────────────────────────────────
+
+router.post('/admin/enrich-chinese-names', requireAdmin, async (_req, res) => {
+  try {
+    const result = await enrichChineseNames();
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : '扩充中文名失败' });
+  }
+});
+
+router.get('/chinese-names/status', async (_req, res) => {
+  try {
+    const status = await getEnrichedChineseNameStatus();
+    res.json(status);
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : '获取中文名状态失败' });
   }
 });
 

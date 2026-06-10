@@ -1,6 +1,7 @@
 import type { Player, PlayerPosition, RadarValues } from '../../shared/types.js';
 import { players as localPlayers } from '../data/worldcupData.js';
 import { getChinesePlayerName } from './playerChineseNames.js';
+import { getPlayerRadar } from './playerRadarService.js';
 import * as repo from '../db/repo.js';
 
 const rosters: Record<string, string[]> = {
@@ -45,14 +46,8 @@ const positionByIndex = (index: number): PlayerPosition => {
   return 'FW';
 };
 
-const radarByPosition = (position: PlayerPosition): RadarValues => {
-  const base = {
-    GK: { attack: 18, creativity: 45, defense: 84, speed: 62, stamina: 74, consistency: 78 },
-    DF: { attack: 45, creativity: 58, defense: 80, speed: 70, stamina: 78, consistency: 74 },
-    MF: { attack: 68, creativity: 76, defense: 68, speed: 72, stamina: 80, consistency: 76 },
-    FW: { attack: 80, creativity: 72, defense: 42, speed: 78, stamina: 74, consistency: 72 },
-  } satisfies Record<PlayerPosition, RadarValues>;
-  return base[position];
+const radarByPosition = (_position: PlayerPosition, _name: string): RadarValues | undefined => {
+  return undefined;
 };
 
 const normalizeName = (name: string) => name.replace(/[·\s-]/g, '').toLowerCase();
@@ -168,8 +163,10 @@ async function loadFifa2022Players() {
   if (fifaCache && now - fifaCache.checkedAt < 1000 * 60 * 60 * 6) return fifaCache.players;
   const savedPlayers = await readSavedFifaPlayers();
   if (savedPlayers) {
-    fifaCache = { checkedAt: now, players: savedPlayers };
-    return savedPlayers;
+    const stripped = stripTemplateRadar(savedPlayers);
+    const enhanced = await enhanceRadarFromCache(stripped);
+    fifaCache = { checkedAt: now, players: enhanced };
+    return enhanced;
   }
   if (fifaCachePromise) return fifaCachePromise;
 
@@ -209,16 +206,18 @@ async function loadFifa2022Players() {
           goals: statValue(stats, 1),
           assists: statValue(stats, 219),
           appearances: statValue(stats, 638),
-          radar: radarByPosition(position),
+          radar: radarByPosition(position, formatOfficialName(localized(player.PlayerName))),
           note: `球员名单和参赛统计来自 FIFA 官方 2022 API；球衣号 ${player.JerseyNum ?? '-'}。`,
         };
       });
     });
 
     if (players.length < 700) throw new Error(`FIFA 2022 球员记录不足：${players.length}`);
-    await writeSavedFifaPlayers(players);
-    fifaCache = { checkedAt: now, players };
-    return players;
+    const stripped = stripTemplateRadar(players);
+    const enhanced = await enhanceRadarFromCache(stripped);
+    await writeSavedFifaPlayers(enhanced);
+    fifaCache = { checkedAt: now, players: enhanced };
+    return enhanced;
   })();
 
   try {
@@ -245,10 +244,34 @@ function fallbackBaidu2022Players(teamId: string): Player[] {
       goals: 0,
       assists: 0,
       appearances: 0,
-      radar: radarByPosition(position),
       note: '球员姓名来自百度百科 2022 世界杯球员名单；FIFA 官方统计暂时获取失败，已使用本地兜底名单。',
     };
   });
+}
+
+/** 清除模板生成的雷达值，只保留 API-Football 真实数据和手工编写的球星数据 */
+function stripTemplateRadar(players: Player[]): Player[] {
+  return players.map((player) => {
+    if (player.note?.includes('API-Football')) return player;
+    if (localPlayers.some((lp) => lp.teamId === player.teamId && normalizeName(lp.name) === normalizeName(player.name))) return player;
+    if (player.radar) {
+      const { radar, ...rest } = player;
+      return rest as Player;
+    }
+    return player;
+  });
+}
+
+/** 尝试用 API-Football 真实数据替换球员雷达值 */
+async function enhanceRadarFromCache(players: Player[]): Promise<Player[]> {
+  return Promise.all(players.map(async (player) => {
+    if (player.radar) return player;
+    const realRadar = await getPlayerRadar(player.teamId, player.name);
+    if (realRadar) {
+      return { ...player, radar: realRadar, note: (player.note ?? '') + '；雷达值来自 API-Football 真实赛事统计。' };
+    }
+    return player;
+  }));
 }
 
 export async function getBaidu2022Players(teamId: string): Promise<Player[]> {

@@ -3,7 +3,14 @@ import type { RadarValues } from '../../shared/types';
 
 const labels = ['进攻', '创造', '防守', '速度', '体能', '稳定'];
 
-export default function RadarChart({ radar, height = 240 }: { radar: RadarValues; height?: number }) {
+export default function RadarChart({ radar, height = 240 }: { radar?: RadarValues; height?: number }) {
+  if (!radar) {
+    return (
+      <div style={{ height }} className="flex items-center justify-center rounded-2xl bg-white/40 text-sm text-[#333934]/50">
+        暂无真实赛事数据
+      </div>
+    );
+  }
   const values = [radar.attack, radar.creativity, radar.defense, radar.speed, radar.stamina, radar.consistency];
   return (
     <ReactECharts

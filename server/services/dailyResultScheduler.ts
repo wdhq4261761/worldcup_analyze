@@ -1,6 +1,7 @@
 import { refreshDailyPredictionResults } from './dailyPredictionStore.js';
 import { refreshWorldCup2026Players } from './worldcup2026Source.js';
 import { refreshWorldCup2026Results } from './worldcup2026Results.js';
+import { fetchFifaRankings } from './fifaRankingSource.js';
 
 const beijingOffsetMs = 8 * 60 * 60 * 1000;
 
@@ -20,11 +21,12 @@ export function startDailyResultScheduler() {
     const delay = nextBeijingSixOClockDelay();
     setTimeout(async () => {
       const result = await refreshWorldCup2026Results();
-      const [players, predictions] = await Promise.all([
+      const [players, predictions, rankings] = await Promise.all([
         refreshWorldCup2026Players(),
         refreshDailyPredictionResults(),
+        fetchFifaRankings(true),
       ]);
-      console.log(`[worldcup-2026] daily 06:00 refresh: ${result.records} result records, ${result.officialRecords} official result records, ${players.records} player records, ${players.incompleteTeams.length} incomplete teams, ${predictions.updated} settled predictions`);
+      console.log(`[worldcup-2026] daily 06:00 refresh: ${result.records} result records, ${result.officialRecords} official result records, ${players.records} player records, ${players.incompleteTeams.length} incomplete teams, ${predictions.updated} settled predictions, ${rankings.rankings.length} FIFA rankings (${rankings.source})`);
       schedule();
     }, delay).unref();
   };

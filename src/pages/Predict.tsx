@@ -6,6 +6,14 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { ChampionPredictionRecord, PredictionResponse, Team } from '../../shared/types';
 
+type TeamLogoMap = Record<string, { logoUrl: string | null; flagUrl: string | null }>;
+
+const FlagIcon = ({ teamId, teamLogos }: { teamId: string; teamLogos: TeamLogoMap }) => {
+  const flagUrl = teamLogos[teamId]?.flagUrl;
+  if (!flagUrl) return null;
+  return <img src={flagUrl} alt="" className="mr-1 inline-block h-5 w-5 rounded-sm object-cover align-middle" />;
+};
+
 export default function Predict() {
   const { user } = useAuth();
   const [teams, setTeams] = useState<Team[]>([]);
@@ -16,11 +24,13 @@ export default function Predict() {
   const [history, setHistory] = useState<ChampionPredictionRecord[]>([]);
   const [expandedHistory, setExpandedHistory] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
+  const [teamLogos, setTeamLogos] = useState<TeamLogoMap>({});
 
   useEffect(() => {
     api.teams(2026).then((items) => {
       setTeams(items);
       setSelected(items[0]?.id ?? '');
+      api.teamLogos(2026).then(setTeamLogos).catch(() => {});
     });
   }, []);
 
@@ -95,6 +105,9 @@ export default function Predict() {
           <select disabled={Boolean(todayRecord)} value={selected} onChange={(event) => setSelected(event.target.value)} className="mt-2 w-full rounded-2xl border border-white/80 bg-white px-4 py-3 text-[#222] disabled:cursor-not-allowed disabled:opacity-60">
             {teams.map((team) => <option key={team.id} value={team.id}>{team.nameCn}</option>)}
           </select>
+          {selected && teamLogos[selected]?.flagUrl && (
+            <img src={teamLogos[selected].flagUrl} alt="" className="mt-2 inline-block h-6 w-6 rounded-sm object-cover" />
+          )}
         </label>
         <label className="block">
           <span className="text-sm text-[#333934]/65">预测风格</span>
@@ -154,7 +167,7 @@ export default function Predict() {
                               <p className="mt-1 text-2xl font-black text-[#E87C25]">{match.predictedHomeScore}:{match.predictedAwayScore}</p>
                             </div>
                             <div>
-                              <p className="font-black">{match.homeTeam.nameCn} vs {match.awayTeam.nameCn}</p>
+                              <p className="font-black"><FlagIcon teamId={match.homeTeam.id} teamLogos={teamLogos} />{match.homeTeam.nameCn} vs <FlagIcon teamId={match.awayTeam.id} teamLogos={teamLogos} />{match.awayTeam.nameCn}</p>
                               <p className="mt-1 text-sm leading-6 text-[#333934]/80">{match.explanation}</p>
                             </div>
                             <div className="rounded-2xl bg-[#58B95F]/10 p-3 text-center">
@@ -199,10 +212,10 @@ export default function Predict() {
                   <p className="mt-2 text-4xl font-black text-[#E87C25]">{match.predictedHomeScore} : {match.predictedAwayScore}</p>
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black">{match.homeTeam.nameCn} vs {match.awayTeam.nameCn}</h3>
-                  <p className="mt-3 text-sm text-[#333934]/80">{match.explanation}</p>
-                  <p className="mt-3 text-sm text-[#E87C25]">关键球员：{match.keyPlayers.map((player) => player.name).join('、') || '暂无数据'}</p>
-                </div>
+              <h3 className="text-2xl font-black"><FlagIcon teamId={match.homeTeam.id} teamLogos={teamLogos} />{match.homeTeam.nameCn} vs <FlagIcon teamId={match.awayTeam.id} teamLogos={teamLogos} />{match.awayTeam.nameCn}</h3>
+              <p className="mt-3 text-sm text-[#333934]/80">{match.explanation}</p>
+              <p className="mt-3 text-sm text-[#E87C25]">关键球员：{match.keyPlayers.map((player) => player.name).join('、') || '暂无数据'}</p>
+            </div>
                 <div className="rounded-3xl bg-[#58B95F]/10 p-5 text-center">
                   <p className="text-sm text-[#333934]/80">晋级胜率</p>
                   <p className="mt-2 text-4xl font-black text-[#2D7D32]">{match.winProbability}%</p>

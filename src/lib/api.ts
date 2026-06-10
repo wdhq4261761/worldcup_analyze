@@ -1,4 +1,4 @@
-import type { AdminPredictionUser, AdminUserPredictionRow, ChampionPredictionRecord, DailyPrediction, DataStatusItem, GoalkeeperStat, Match, Player, ScorePredictionAnalysis, Team, WorldCup2026Standings, YearSummary } from '../../shared/types';
+import type { AdminPredictionUser, AdminUserPredictionRow, ChampionPredictionRecord, DailyPrediction, DataStatusItem, DataSourceStatus, FifaRankingResponse, GoalkeeperStat, Match, Player, PlayerXgStats, ScorePredictionAnalysis, Team, TeamHistoricalStats, TeamXgStats, WorldCup2026Standings, YearSummary } from '../../shared/types';
 
 export type AuthUser = {
   id: string;
@@ -86,4 +86,19 @@ export const api = {
     method: 'POST',
     body: JSON.stringify({ championTeamId, strategy }),
   }),
+  rankings: () => json<FifaRankingResponse>('/api/rankings'),
+  adminRefreshRankings: () => json<void>('/api/admin/rankings/refresh', { method: 'POST' }),
+  xgStats: (year?: number) => json<{ players: PlayerXgStats[]; teams: TeamXgStats[] }>(`/api/stats/xg${year ? `?year=${year}` : ''}`),
+  adminImportGoalkeepers: () => json<{ imported: number }>('/api/admin/import/goalkeepers', { method: 'POST' }),
+  adminImportXg: () => json<{ imported: number }>('/api/admin/import/xg', { method: 'POST' }),
+  historicalWinRate: (teamNameEn: string) => json<TeamHistoricalStats>(`/api/historical/win-rate?team=${encodeURIComponent(teamNameEn)}`),
+  historicalAppearances: (teamNameEn: string) => json<TeamHistoricalStats>(`/api/historical/appearances?team=${encodeURIComponent(teamNameEn)}`),
+  dataSourceStatus: () => json<DataSourceStatus[]>('/api/sources/status'),
+  teamLogo: (teamId: string) => json<{ logoUrl: string | null; flagUrl: string | null }>(`/api/teams/${teamId}/logo`),
+  teamLogos: (year = 2026) => json<Record<string, { logoUrl: string | null; flagUrl: string | null }>>(`/api/teams/logos?year=${year}`),
+  adminSyncLogos: () => json<{ synced: number }>('/api/admin/sync-logos', { method: 'POST' }),
+  adminRefreshRadar: () => json<{ fetched: number; cached: number; failed: number }>('/api/admin/refresh-radar', { method: 'POST' }),
+  radarStatus: () => json<{ source: string; cached: number; lastUpdated: string | null }>('/api/radar/status'),
+  adminEnrichChineseNames: () => json<{ found: number; notFound: string[]; total: number; alreadyHad: number; errors: string[] }>('/api/admin/enrich-chinese-names', { method: 'POST' }),
+  chineseNamesStatus: () => json<{ cached: number; total: number; missing: number }>('/api/chinese-names/status'),
 };

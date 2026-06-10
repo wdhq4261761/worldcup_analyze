@@ -15,6 +15,20 @@ import type {
   DataStatusItem,
 } from '../../shared/types.js';
 
+export interface FifaRankingCacheItem {
+  id: string;
+  rank: number;
+  teamNameEn: string;
+  confederation: string | null;
+  totalPoints: number | null;
+  decimalTotalPoints: number | null;
+  rankingMovement: number | null;
+  prevRank: number | null;
+  matches: number | null;
+  pubDate: string | null;
+  updatedAt: string;
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────
 
 type StoredUser = {
@@ -497,4 +511,102 @@ export async function savePlayerCache(id: string, year: number, source: string, 
       target: [t.playerCache.id],
       set: { dataJson, updatedAt },
     });
+}
+
+// ── FIFA 排名缓存 ────────────────────────────────────────────────────
+
+export async function listFifaRankings(): Promise<FifaRankingCacheItem[]> {
+  const db = dbAny();
+  const t = tables();
+  const rows = await db.select().from(t.fifaRankingCache).orderBy(t.fifaRankingCache.rank);
+  return rows.map((row: any) => ({
+    id: row.id,
+    rank: row.rank,
+    teamNameEn: row.teamNameEn,
+    confederation: row.confederation ?? null,
+    totalPoints: row.totalPoints ?? null,
+    decimalTotalPoints: row.decimalTotalPoints ?? null,
+    rankingMovement: row.rankingMovement ?? null,
+    prevRank: row.prevRank ?? null,
+    matches: row.matches ?? null,
+    pubDate: row.pubDate ?? null,
+    updatedAt: row.updatedAt,
+  }));
+}
+
+export async function saveFifaRankings(items: FifaRankingCacheItem[]): Promise<void> {
+  const db = dbAny();
+  const t = tables();
+  for (const item of items) {
+    await db
+      .insert(t.fifaRankingCache)
+      .values({
+        id: item.id,
+        rank: item.rank,
+        teamNameEn: item.teamNameEn,
+        confederation: item.confederation ?? null,
+        totalPoints: item.totalPoints ?? null,
+        decimalTotalPoints: item.decimalTotalPoints ?? null,
+        rankingMovement: item.rankingMovement ?? 0,
+        prevRank: item.prevRank ?? null,
+        matches: item.matches ?? null,
+        pubDate: item.pubDate ?? null,
+        updatedAt: item.updatedAt,
+      })
+      .onConflictDoUpdate({
+        target: [t.fifaRankingCache.id],
+        set: {
+          rank: item.rank,
+          teamNameEn: item.teamNameEn,
+          confederation: item.confederation ?? null,
+          totalPoints: item.totalPoints ?? null,
+          decimalTotalPoints: item.decimalTotalPoints ?? null,
+          rankingMovement: item.rankingMovement ?? 0,
+          prevRank: item.prevRank ?? null,
+          matches: item.matches ?? null,
+          pubDate: item.pubDate ?? null,
+          updatedAt: item.updatedAt,
+        },
+      });
+  }
+}
+
+// ── 球员中文名缓存 ──────────────────────────────────────────────────
+
+export async function getEnrichedChineseNameFromDb(nameEn: string): Promise<string | null> {
+  const db = dbAny();
+  const t = tables();
+  const rows = await db.select().from(t.playerChineseNameCache).where(eq(t.playerChineseNameCache.nameEn, nameEn)).limit(1);
+  if (rows.length === 0) return null;
+  return rows[0].nameCn as string;
+}
+
+export async function getAllEnrichedChineseNames(): Promise<Record<string, string>> {
+  const db = dbAny();
+  const t = tables();
+  const rows = await db.select().from(t.playerChineseNameCache);
+  const result: Record<string, string> = {};
+  for (const row of rows) {
+    result[row.nameEn as string] = row.nameCn as string;
+  }
+  return result;
+}
+
+export async function saveEnrichedChineseName(nameEn: string, nameCn: string, source = 'wikipedia'): Promise<void> {
+  const db = dbAny();
+  const t = tables();
+  const updatedAt = new Date().toISOString();
+  await db
+    .insert(t.playerChineseNameCache)
+    .values({ nameEn, nameCn, source, updatedAt })
+    .onConflictDoUpdate({
+      target: [t.playerChineseNameCache.nameEn],
+      set: { nameCn, source, updatedAt },
+    });
+}
+
+export async function saveEnrichedChineseNames(items: Array<{ nameEn: string; nameCn: string; source?: string }>): Promise<void> {
+  for (const item of items) {
+    await saveEnrichedChineseName(item.nameEn, item.nameCn, item.source ?? 'wikipedia');
+  }
 }
