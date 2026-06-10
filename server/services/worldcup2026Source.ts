@@ -4,6 +4,9 @@ import { getChinesePlayerName } from './playerChineseNames.js';
 import { applyWorldCup2026Results } from './worldcup2026Results.js';
 import * as repo from '../db/repo.js';
 
+// 合规说明：2026 赛程数据参考 FIFA 官方公开页面整理，球员名单从 Olympics.com 公开页面解析。
+// 使用前请确认目标站点使用条款是否允许自动化访问；本项目仅用于个人学习和数据分析，不用于商业用途。
+// 如目标站点禁止爬取，应改为手动导入 CSV/JSON 数据。
 export const FIFA_2026_SCHEDULE_URL = 'https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/match-schedule-fixtures-results-teams-stadiums';
 export const OLYMPICS_2026_SQUADS_URL = 'https://www.olympics.com/en/news/2026-fifa-world-cup-football-teams-squads-players-complete-list';
 

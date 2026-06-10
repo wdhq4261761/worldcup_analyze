@@ -29,7 +29,7 @@ function passwordHash(password: string, salt: string) {
 }
 
 function createStoredUser(id: string, username: string, password: string, role: 'admin' | 'user', createdAt: string): StoredUser {
-  const salt = `fixed-${id}`;
+  const salt = randomBytes(16).toString('hex');
   return {
     id,
     username,
@@ -70,7 +70,12 @@ function createToken(user: AuthUser) {
 export function verifyToken(token?: string): AuthUser | undefined {
   if (!token) return undefined;
   const [payload, signature] = token.split('.');
-  if (!payload || !signature || sign(payload) !== signature) return undefined;
+  if (!payload || !signature) return undefined;
+  const expected = sign(payload);
+  const payloadBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expected);
+  if (payloadBuf.length !== expectedBuf.length) return undefined;
+  if (!timingSafeEqual(payloadBuf, expectedBuf)) return undefined;
   try {
     return JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8')) as AuthUser;
   } catch {

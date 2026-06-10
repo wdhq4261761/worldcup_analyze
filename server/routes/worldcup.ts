@@ -163,7 +163,7 @@ router.get('/worldcup-2026/standings', async (_req, res) => {
   res.json(await getWorldCup2026Standings(await getWorldCup2026Matches(), getWorldCup2026Teams()));
 });
 
-router.put('/worldcup-2026/results/:matchId', async (req, res) => {
+router.put('/worldcup-2026/results/:matchId', requireAdmin, async (req, res) => {
   const toNumber = (value: unknown) => {
     if (value === '' || value === null || value === undefined) return undefined;
     const numberValue = Number(value);
@@ -179,11 +179,11 @@ router.put('/worldcup-2026/results/:matchId', async (req, res) => {
   }));
 });
 
-router.post('/worldcup-2026/results/refresh', async (_req, res) => {
+router.post('/worldcup-2026/results/refresh', requireAdmin, async (_req, res) => {
   res.json(await refreshWorldCup2026Results());
 });
 
-router.post('/worldcup-2026/players/refresh', async (_req, res) => {
+router.post('/worldcup-2026/players/refresh', requireAdmin, async (_req, res) => {
   res.json(await refreshWorldCup2026Players());
 });
 

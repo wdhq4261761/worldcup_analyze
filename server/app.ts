@@ -23,7 +23,14 @@ dotenv.config()
 
 const app: express.Application = express()
 
-app.use(cors())
+const allowedOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(',').map((origin) => origin.trim())
+  : undefined;
+
+app.use(cors({
+  origin: allowedOrigins ?? true,
+  credentials: true,
+}))
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 

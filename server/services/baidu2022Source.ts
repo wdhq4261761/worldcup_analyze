@@ -1,6 +1,8 @@
 import type { DataStatusItem, Team } from '../../shared/types.js';
 import { teams as localTeams } from '../data/worldcupData.js';
 
+// 合规说明：2022 球员数据来自 FIFA 官方公开 API，首次获取后缓存到本地数据库。
+// 使用前请确认 FIFA API 使用条款；本项目仅用于个人学习和数据分析，不用于商业用途。
 export const BAIDU_2022_SOURCE_URL = 'https://baike.baidu.com/item/2022%E5%B9%B4%E5%9B%BD%E9%99%85%E8%B6%B3%E8%81%94%E4%B8%96%E7%95%8C%E6%9D%AF/62856082?fr=aladdin#2';
 export const FIFA_2022_PLAYERS_SOURCE_URL = 'https://api.fifa.com/api/v3/statistics/players/goals?language=en&idCompetition=17&idSeason=255711';
 

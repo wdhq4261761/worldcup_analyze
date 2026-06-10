@@ -3,14 +3,25 @@
 .env.local
 .env.*.local
 
-# Data files with user credentials
+# Data files with user credentials and runtime data
 data/users.json
+data/daily-predictions.json
+data/daily-prediction-analyses.json
+data/daily-prediction-analysis-usage.json
+data/champion-predictions.json
+data/players-2022-fifa.json
+data/players-2026.json
 
-# SQLite database
+# SQLite database and temporary files
 data/worldcup.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
 
 # Drizzle migration output
 drizzle/
+
+# Documentation (internal)
+docs/
 
 # Logs
 logs
@@ -38,4 +49,3 @@ dist-ssr
 *.sw?
 .vite
 .vercel
-.env*
