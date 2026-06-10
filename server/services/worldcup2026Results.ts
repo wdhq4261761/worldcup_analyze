@@ -1,9 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
-import path from 'path';
 import type { GroupStandingRow, Match, MatchResultUpdate, Team, WorldCup2026Standings } from '../../shared/types.js';
+import * as repo from '../db/repo.js';
 
-const dataDir = path.resolve(process.cwd(), 'data');
-const filePath = path.join(dataDir, 'match-results-2026.json');
 export const FIFA_2026_STANDINGS_URL = 'https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/standings';
 const FIFA_2026_RESULTS_URL = 'https://api.fifa.com/api/v3/calendar/matches?language=en&count=500&idCompetition=17&idSeason=285023';
 
@@ -112,18 +109,17 @@ async function fetchFifa2026ResultUpdates() {
   });
 }
 
-function readUpdates(): Record<string, MatchResultUpdate> {
-  if (!existsSync(filePath)) return {};
-  try {
-    return JSON.parse(readFileSync(filePath, 'utf-8')) as Record<string, MatchResultUpdate>;
-  } catch {
-    return {};
+async function readUpdates(): Promise<Record<string, MatchResultUpdate>> {
+  const updates = await repo.listMatchResultUpdates();
+  const result: Record<string, MatchResultUpdate> = {};
+  for (const update of updates) {
+    result[update.matchId] = update;
   }
+  return result;
 }
 
-function writeUpdates(updates: Record<string, MatchResultUpdate>) {
-  mkdirSync(dataDir, { recursive: true });
-  writeFileSync(filePath, `${JSON.stringify(updates, null, 2)}\n`, 'utf-8');
+async function writeUpdates(updates: Record<string, MatchResultUpdate>) {
+  await repo.saveMatchResultUpdates(Object.values(updates));
 }
 
 function slotId(label: string) {
@@ -292,12 +288,12 @@ function resolveSlots(matches: Match[], teams: Team[]) {
   return resolved;
 }
 
-export function applyWorldCup2026Results(matches: Match[], teams: Team[]) {
-  return resolveSlots(applyScores(matches, readUpdates()), teams);
+export async function applyWorldCup2026Results(matches: Match[], teams: Team[]) {
+  return resolveSlots(applyScores(matches, await readUpdates()), teams);
 }
 
-export function getWorldCup2026Standings(matches: Match[], teams: Team[]): WorldCup2026Standings {
-  const resolvedMatches = applyWorldCup2026Results(matches, teams);
+export async function getWorldCup2026Standings(matches: Match[], teams: Team[]): Promise<WorldCup2026Standings> {
+  const resolvedMatches = await applyWorldCup2026Results(matches, teams);
   return {
     sourceUrl: FIFA_2026_STANDINGS_URL,
     updatedAt: new Date().toISOString(),
@@ -306,15 +302,14 @@ export function getWorldCup2026Standings(matches: Match[], teams: Team[]): World
   };
 }
 
-export function listWorldCup2026ResultUpdates() {
-  return Object.values(readUpdates()).sort((a, b) => a.matchId.localeCompare(b.matchId));
+export async function listWorldCup2026ResultUpdates() {
+  const updates = await repo.listMatchResultUpdates();
+  return updates.sort((a, b) => a.matchId.localeCompare(b.matchId));
 }
 
-export function saveWorldCup2026ResultUpdate(input: Omit<MatchResultUpdate, 'updatedAt'>) {
-  const updates = readUpdates();
+export async function saveWorldCup2026ResultUpdate(input: Omit<MatchResultUpdate, 'updatedAt'>) {
   const update: MatchResultUpdate = { ...input, updatedAt: new Date().toISOString() };
-  updates[input.matchId] = update;
-  writeUpdates(updates);
+  await repo.saveMatchResultUpdate(update);
   return update;
 }
 
@@ -322,12 +317,12 @@ export async function refreshWorldCup2026Results() {
   let officialUpdates: MatchResultUpdate[] = [];
   let sourceError: string | undefined;
   try {
-    const updates = readUpdates();
+    const updates = await readUpdates();
     officialUpdates = await fetchFifa2026ResultUpdates();
     officialUpdates.forEach((update) => {
       updates[update.matchId] = update;
     });
-    if (officialUpdates.length) writeUpdates(updates);
+    if (officialUpdates.length) await writeUpdates(updates);
   } catch (error) {
     sourceError = error instanceof Error ? error.message : '未知错误';
   }
@@ -340,7 +335,7 @@ export async function refreshWorldCup2026Results() {
       : officialUpdates.length
       ? '已从 FIFA 官方 API 刷新 2026 赛果，本地结果文件会在下一次读取赛程时合并并解析晋级席位。'
       : '已连接 FIFA 官方 API；当前未发现已完赛比分，保留现有本地赛果。',
-    records: Object.keys(readUpdates()).length,
+    records: Object.keys(await readUpdates()).length,
     officialRecords: officialUpdates.length,
     checkedAt: new Date().toISOString(),
   };

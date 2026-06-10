@@ -157,7 +157,7 @@ async function callLargeModel(prompt: string): Promise<LlmPrediction | undefined
 
 export async function analyzeScorePrediction(matchId: string): Promise<ScorePredictionAnalysis> {
   const teams = getWorldCup2026Teams();
-  const match = getWorldCup2026Matches().find((item: Match) => item.id === matchId);
+  const match = (await getWorldCup2026Matches()).find((item: Match) => item.id === matchId);
   if (!match) throw new Error('比赛不存在');
   if (match.homeTeamId.startsWith('slot:') || match.awayTeamId.startsWith('slot:')) {
     throw new Error('这场比赛的对阵国家尚未确认，等前序比赛结果更新后再开启智能预测');

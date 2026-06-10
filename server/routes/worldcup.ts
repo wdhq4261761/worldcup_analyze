@@ -68,10 +68,11 @@ router.get('/years/:year/summary', (req, res) => {
   res.json(summary);
 });
 
-router.get('/matches', (req, res) => {
+router.get('/matches', async (req, res) => {
   const year = req.query.year ? Number(req.query.year) : undefined;
   const stage = req.query.stage?.toString();
-  const sourceMatches = year === 2026 ? getWorldCup2026Matches() : year === 2022 ? worldCup2022Matches : year === 2018 ? worldCup2018Matches : year ? matches.filter((match) => match.year === year) : [...worldCup2018Matches, ...worldCup2022Matches, ...getWorldCup2026Matches()];
+  const matches2026 = await getWorldCup2026Matches();
+  const sourceMatches = year === 2026 ? matches2026 : year === 2022 ? worldCup2022Matches : year === 2018 ? worldCup2018Matches : year ? matches.filter((match) => match.year === year) : [...worldCup2018Matches, ...worldCup2022Matches, ...matches2026];
   const filtered = sourceMatches.filter((match) => (!stage || match.stage === stage));
   res.json(filtered);
 });
@@ -88,7 +89,8 @@ router.get('/teams/:teamId', async (req, res) => {
     res.status(404).json({ error: '国家不存在' });
     return;
   }
-  const sourceMatches = team.year === 2026 ? getWorldCup2026Matches() : team.year === 2022 ? worldCup2022Matches : team.year === 2018 ? worldCup2018Matches : matches;
+  const matches2026 = await getWorldCup2026Matches();
+  const sourceMatches = team.year === 2026 ? matches2026 : team.year === 2022 ? worldCup2022Matches : team.year === 2018 ? worldCup2018Matches : matches;
   res.json({ team, players: await playersForTeam(team.id), matches: sourceMatches.filter((match) => match.homeTeamId === team.id || match.awayTeamId === team.id) });
 });
 
@@ -153,22 +155,22 @@ router.get('/admin/users/:userId/predictions', requireAdmin, async (req, res) =>
   res.json(await listDailyPredictionsForAdmin(req.params.userId));
 });
 
-router.get('/worldcup-2026/results', (_req, res) => {
-  res.json(listWorldCup2026ResultUpdates());
+router.get('/worldcup-2026/results', async (_req, res) => {
+  res.json(await listWorldCup2026ResultUpdates());
 });
 
-router.get('/worldcup-2026/standings', (_req, res) => {
-  res.json(getWorldCup2026Standings(getWorldCup2026Matches(), getWorldCup2026Teams()));
+router.get('/worldcup-2026/standings', async (_req, res) => {
+  res.json(await getWorldCup2026Standings(await getWorldCup2026Matches(), getWorldCup2026Teams()));
 });
 
-router.put('/worldcup-2026/results/:matchId', (req, res) => {
+router.put('/worldcup-2026/results/:matchId', async (req, res) => {
   const toNumber = (value: unknown) => {
     if (value === '' || value === null || value === undefined) return undefined;
     const numberValue = Number(value);
     return Number.isFinite(numberValue) ? numberValue : undefined;
   };
 
-  res.json(saveWorldCup2026ResultUpdate({
+  res.json(await saveWorldCup2026ResultUpdate({
     matchId: req.params.matchId,
     homeScore: toNumber(req.body?.homeScore),
     awayScore: toNumber(req.body?.awayScore),

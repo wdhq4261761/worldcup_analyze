@@ -1,8 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
-import path from 'path';
 import type { Player, PlayerPosition, RadarValues } from '../../shared/types.js';
 import { players as localPlayers } from '../data/worldcupData.js';
 import { getChinesePlayerName } from './playerChineseNames.js';
+import * as repo from '../db/repo.js';
 
 const rosters: Record<string, string[]> = {
   qatar: ['萨德·西卜', '梅沙尔·巴沙姆', '优素福·哈桑', '佩德罗·米格尔', '阿卜杜勒卡里姆·哈桑', '塔里克·萨勒曼', '布瓦勒姆·胡希', '巴萨姆·拉维', '霍曼·艾哈迈德', '伊斯梅尔·穆罕默德', '穆萨布·霍德尔', '阿西姆·马迪博', '阿卜杜勒阿齐兹·哈特姆', '卡里姆·布迪亚夫', '阿里·阿萨达拉', '穆罕默德·瓦德', '萨利姆·哈伊里', '哈桑·海多斯', '阿克拉姆·阿菲夫', '阿尔莫埃兹·阿里', '穆罕默德·蒙塔里', '艾哈迈德·阿拉丁', '哈立德·穆尼尔', '纳伊夫·哈德拉米', '穆斯塔法·马沙尔', '贾西姆·贾贝尔'],
@@ -28,7 +27,7 @@ const rosters: Record<string, string[]> = {
   belgium: ['蒂博·库尔图瓦', '西蒙·米尼奥莱', '科恩·卡斯特尔斯', '扬·维尔通亨', '托比·阿尔德韦雷尔德', '阿图尔·泰特', '蒂莫西·卡斯塔涅', '托马斯·默尼耶', '莱安德罗·登东克尔', '沃特·费斯', '泽诺·德巴斯特', '凯文·德布劳内', '阿克塞尔·维特塞尔', '尤里·蒂勒曼斯', '阿马杜·奥纳纳', '汉斯·瓦纳肯', '亚尼克·卡拉斯科', '索尔根·阿扎尔', '埃登·阿扎尔', '德里斯·默滕斯', '罗梅卢·卢卡库', '米希·巴舒亚伊', '查尔斯·德凯特拉雷', '莱昂德罗·特罗萨德', '杰里米·多库', '洛伊斯·奥蓬达'],
   canada: ['米兰·博扬', '戴恩·圣克莱尔', '詹姆斯·潘特米斯', '阿利斯泰尔·约翰斯顿', '斯蒂文·维托里亚', '卡迈勒·米勒', '萨姆·阿德库格贝', '里奇·拉里亚', '乔尔·沃特曼', '德里克·科尼利厄斯', '阿方索·戴维斯', '斯蒂芬·欧斯塔基奥', '阿蒂巴·哈钦森', '乔纳森·奥索里奥', '萨缪尔·皮耶特', '马克-安东尼·卡耶', '伊斯梅尔·科内', '利亚姆·米勒', '塔容·布坎南', '乔纳森·戴维', '赛尔·拉林', '卢卡斯·卡瓦利尼', '伊克·乌格博', '朱尼尔·霍伊莱特', '利亚姆·弗雷泽', '大卫·沃瑟斯庞'],
   morocco: ['亚辛·布努', '穆尼尔·穆罕默迪', '艾哈迈德·雷达·塔格诺提', '阿什拉夫·哈基米', '努赛尔·马兹拉维', '罗曼·赛斯', '纳耶夫·阿格尔德', '阿什拉夫·达里', '巴德尔·贝农', '叶海亚·阿蒂亚特-阿拉', '贾瓦德·亚米克', '索菲扬·阿姆拉巴特', '阿泽丁·乌纳希', '塞利姆·阿马拉', '阿卜杜勒哈米德·萨比里', '比拉尔·汉努斯', '叶海亚·贾布兰', '哈基姆·齐耶赫', '索菲亚纳·布法尔', '优素福·恩内斯里', '阿卜杜拉扎克·哈姆达拉', '瓦利德·谢迪拉', '阿布德·埃扎尔祖利', '扎卡里亚·阿布赫拉勒', '伊利亚斯·切尔', '阿明·哈里特'],
-  croatia: ['多米尼克·利瓦科维奇', '伊沃·格尔比奇', '伊维察·伊武希奇', '多马戈伊·维达', '德扬·洛夫伦', '约什科·格瓦迪奥尔', '博尔纳·索萨', '约西普·尤拉诺维奇', '博尔纳·巴里希奇', '约西普·舒塔洛', '马丁·埃尔利奇', '约西普·斯坦尼希奇', '卢卡·莫德里奇', '马塞洛·布罗佐维奇', '马特奥·科瓦契奇', '马里奥·帕沙利奇', '尼科拉·弗拉希奇', '洛夫罗·马耶尔', '克里斯蒂扬·亚基奇', '伊万·佩里西奇', '安德烈·克拉马里奇', '布鲁诺·佩特科维奇', '米斯拉夫·奥尔希奇', '安特·布迪米尔', '马尔科·利瓦亚', '卢卡·苏契奇'],
+  croatia: ['多米尼克·利瓦科维奇', '伊沃·格尔比奇', '伊维察·伊武希奇', '多马戈伊·维达', '德扬·洛夫伦', '约什科·格瓦迪奥尔', '博尔纳·索萨', '约西普·尤拉诺维奇', '博尔娜·巴里希奇', '约西普·舒塔洛', '马丁·埃尔利奇', '约西普·斯坦尼希奇', '卢卡·莫德里奇', '马塞洛·布罗佐维奇', '马特奥·科瓦契奇', '马里奥·帕沙利奇', '尼科拉·弗拉希奇', '洛夫罗·马耶尔', '克里斯蒂扬·亚基奇', '伊万·佩里西奇', '安德烈·克拉马里奇', '布鲁诺·佩特科维奇', '米斯拉夫·奥尔希奇', '安特·布迪米尔', '马尔科·利瓦亚', '卢卡·苏契奇'],
   brazil: ['阿利松·贝克尔', '埃德森', '韦弗顿', '达尼洛', '蒂亚戈·席尔瓦', '马尔基尼奥斯', '亚历克斯·桑德罗', '阿莱士·特莱斯', '埃德尔·米利唐', '布雷默', '丹尼·阿尔维斯', '卡塞米罗', '法比尼奥', '弗雷德', '布鲁诺·吉马良斯', '卢卡斯·帕奎塔', '埃弗顿·里贝罗', '内马尔', '维尼修斯', '拉菲尼亚', '理查利森', '热苏斯', '安东尼', '罗德里戈', '佩德罗', '马丁内利'],
   serbia: ['万尼亚·米林科维奇-萨维奇', '普雷德拉格·拉伊科维奇', '马尔科·德米特罗维奇', '尼古拉·米伦科维奇', '斯特拉希尼亚·帕夫洛维奇', '斯特凡·米特罗维奇', '米洛什·韦利科维奇', '菲利普·姆拉德诺维奇', '斯尔詹·巴比奇', '内马尼亚·古德利', '萨沙·卢基奇', '谢尔盖·米林科维奇-萨维奇', '内马尼亚·马克西莫维奇', '伊万·伊利奇', '菲利普·科斯蒂奇', '安德里亚·日夫科维奇', '达尔科·拉佐维奇', '杜尚·塔迪奇', '杜尚·弗拉霍维奇', '亚历山大·米特罗维奇', '卢卡·约维奇', '内马尼亚·拉多尼奇', '菲利普·久里契奇', '马尔科·格鲁伊奇', '乌罗什·拉契奇', '斯特凡·拉契奇'],
   switzerland: ['扬·索默', '格雷戈尔·科贝尔', '菲利普·科恩', '里卡多·罗德里格斯', '曼努埃尔·阿坎吉', '尼科·埃尔维迪', '法比安·沙尔', '西尔万·威德默', '埃莱伊·科默特', '埃迪米尔森·费尔南德斯', '凯文·姆巴布', '格拉尼特·扎卡', '雷莫·弗罗伊勒', '丹尼斯·扎卡里亚', '米歇尔·埃比舍尔', '法比安·里德尔', '阿尔登·贾沙里', '杰尔丹·沙奇里', '鲁本·巴尔加斯', '雷纳托·斯特芬', '诺阿·奥卡福', '布雷尔·恩博洛', '哈里斯·塞费罗维奇', '克里斯蒂安·法斯纳赫特', '阿尔比安·阿耶蒂', '法比安·弗雷'],
@@ -62,8 +61,6 @@ const FIFA_2022_SEASON_ID = '255711';
 const FIFA_COMPETITION_ID = '17';
 const FIFA_2022_MATCHES_URL = `https://api.fifa.com/api/v3/calendar/matches?language=en&count=100&idCompetition=${FIFA_COMPETITION_ID}&idSeason=${FIFA_2022_SEASON_ID}`;
 const FIFA_2022_PLAYER_STATS_URL = `https://api.fifa.com/api/v3/statistics/players/goals?language=en&idCompetition=${FIFA_COMPETITION_ID}&idSeason=${FIFA_2022_SEASON_ID}`;
-const dataDir = path.resolve(process.cwd(), 'data');
-const fifa2022CachePath = path.join(dataDir, 'players-2022-fifa.json');
 
 const teamSlugByFifaName: Record<string, string> = {
   Qatar: 'qatar',
@@ -141,19 +138,15 @@ const positionFromFifa = (position?: number): PlayerPosition => {
 
 const statValue = (stats: FifaStatistic[] | undefined, type: number) => stats?.find((stat) => stat.Type === type)?.Value ?? 0;
 
-function readSavedFifaPlayers() {
-  if (!existsSync(fifa2022CachePath)) return undefined;
-  try {
-    const players = JSON.parse(readFileSync(fifa2022CachePath, 'utf-8')) as Player[];
-    return players.length >= 700 ? players : undefined;
-  } catch {
-    return undefined;
-  }
+async function readSavedFifaPlayers() {
+  const cached = await repo.getPlayerCache(2022, 'fifa');
+  if (!cached) return undefined;
+  const players = cached as Player[];
+  return players.length >= 700 ? players : undefined;
 }
 
-function writeSavedFifaPlayers(players: Player[]) {
-  mkdirSync(dataDir, { recursive: true });
-  writeFileSync(fifa2022CachePath, `${JSON.stringify(players, null, 2)}\n`, 'utf-8');
+async function writeSavedFifaPlayers(players: Player[]) {
+  await repo.savePlayerCache('players-2022-fifa', 2022, 'fifa', players);
 }
 
 async function fetchJson<T>(url: string, retries = 2): Promise<T> {
@@ -173,7 +166,7 @@ async function fetchJson<T>(url: string, retries = 2): Promise<T> {
 async function loadFifa2022Players() {
   const now = Date.now();
   if (fifaCache && now - fifaCache.checkedAt < 1000 * 60 * 60 * 6) return fifaCache.players;
-  const savedPlayers = readSavedFifaPlayers();
+  const savedPlayers = await readSavedFifaPlayers();
   if (savedPlayers) {
     fifaCache = { checkedAt: now, players: savedPlayers };
     return savedPlayers;
@@ -223,7 +216,7 @@ async function loadFifa2022Players() {
     });
 
     if (players.length < 700) throw new Error(`FIFA 2022 球员记录不足：${players.length}`);
-    writeSavedFifaPlayers(players);
+    await writeSavedFifaPlayers(players);
     fifaCache = { checkedAt: now, players };
     return players;
   })();

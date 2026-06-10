@@ -1,7 +1,6 @@
 import { createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from 'crypto';
-import { mkdir, readFile, writeFile } from 'fs/promises';
-import path from 'path';
 import type { NextFunction, Request, Response } from 'express';
+import * as repo from '../db/repo.js';
 
 type StoredUser = {
   id: string;
@@ -22,27 +21,8 @@ export type AuthedRequest = Request & {
   user?: AuthUser;
 };
 
-const dataDir = path.resolve(process.cwd(), 'data');
-const filePath = path.join(dataDir, 'users.json');
 const tokenSecret = process.env.AUTH_TOKEN_SECRET || 'worldcup-local-auth-secret';
 const adminId = 'admin';
-
-async function readUsers(): Promise<Record<string, StoredUser>> {
-  const admin = createStoredUser(adminId, 'admin', 'admin', 'admin', new Date(0).toISOString());
-  try {
-    const content = await readFile(filePath, 'utf-8');
-    const users = JSON.parse(content) as Record<string, StoredUser>;
-    users[adminId] = admin;
-    return users;
-  } catch {
-    return { [adminId]: admin };
-  }
-}
-
-async function writeUsers(users: Record<string, StoredUser>) {
-  await mkdir(dataDir, { recursive: true });
-  await writeFile(filePath, `${JSON.stringify(users, null, 2)}\n`, 'utf-8');
-}
 
 function passwordHash(password: string, salt: string) {
   return pbkdf2Sync(password, salt, 120000, 32, 'sha256').toString('hex');
@@ -58,6 +38,14 @@ function createStoredUser(id: string, username: string, password: string, role: 
     salt,
     createdAt,
   };
+}
+
+async function ensureAdminUser() {
+  const existing = await repo.findUserByUsername('admin');
+  if (!existing) {
+    const admin = createStoredUser(adminId, 'admin', 'admin', 'admin', new Date(0).toISOString());
+    await repo.createUser(admin);
+  }
 }
 
 function safeEqual(left: string, right: string) {
@@ -96,8 +84,7 @@ export async function registerUser(username: string, password: string, confirmPa
   if (password.length < 6) throw new Error('密码至少需要 6 位');
   if (password !== confirmPassword) throw new Error('两次输入的密码不一致');
 
-  const users = await readUsers();
-  const exists = Object.values(users).some((user) => user.username.toLowerCase() === normalized.toLowerCase());
+  const exists = await repo.findUserByUsername(normalized);
   if (exists) throw new Error('用户名已存在');
 
   const salt = randomBytes(16).toString('hex');
@@ -109,15 +96,13 @@ export async function registerUser(username: string, password: string, confirmPa
     salt,
     createdAt: new Date().toISOString(),
   };
-  users[user.id] = user;
-  await writeUsers(users);
+  await repo.createUser(user);
   const authUser = { id: user.id, username: user.username, role: user.role };
   return { user: authUser, token: createToken(authUser) };
 }
 
 export async function loginUser(username: string, password: string) {
-  const users = await readUsers();
-  const user = Object.values(users).find((item) => item.username.toLowerCase() === username.trim().toLowerCase());
+  const user = await repo.findUserByUsername(username.trim());
   if (!user || !safeEqual(user.passwordHash, passwordHash(password, user.salt))) {
     throw new Error('用户名或密码错误');
   }
@@ -126,15 +111,8 @@ export async function loginUser(username: string, password: string) {
 }
 
 export async function listUsersForAdmin() {
-  const users = await readUsers();
-  return Object.values(users)
-    .map((user) => ({
-      id: user.id,
-      username: user.username,
-      role: user.role ?? 'user',
-      createdAt: user.createdAt,
-    }))
-    .sort((a, b) => a.username.localeCompare(b.username));
+  await ensureAdminUser();
+  return repo.listAllUsers();
 }
 
 export function authFromRequest(req: Request) {

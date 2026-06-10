@@ -1,9 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
-import path from 'path';
 import type { DataStatusItem, Match, Player, PlayerPosition, RadarValues, Team } from '../../shared/types.js';
 import { matches as localMatches, players as localPlayers, teams as localTeams } from '../data/worldcupData.js';
 import { getChinesePlayerName } from './playerChineseNames.js';
 import { applyWorldCup2026Results } from './worldcup2026Results.js';
+import * as repo from '../db/repo.js';
 
 export const FIFA_2026_SCHEDULE_URL = 'https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/match-schedule-fixtures-results-teams-stadiums';
 export const OLYMPICS_2026_SQUADS_URL = 'https://www.olympics.com/en/news/2026-fifa-world-cup-football-teams-squads-players-complete-list';
@@ -82,8 +81,6 @@ const teamSeeds: TeamSeed[] = [
 
 const positionLabels: Array<[string, PlayerPosition]> = [['Goalkeepers:', 'GK'], ['Defenders:', 'DF'], ['Midfielders:', 'MF'], ['Forwards:', 'FW']];
 let rosterCache: { checkedAt: number; players: Player[]; live: boolean; message: string } | null = null;
-const dataDir = path.resolve(process.cwd(), 'data');
-const players2026CachePath = path.join(dataDir, 'players-2026.json');
 
 const htmlToText = (html: string) => html
   .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -137,19 +134,15 @@ function incompleteTeams(players: Player[]) {
   return teamCounts(players).filter((item) => item.count < 26);
 }
 
-function readSaved2026Players() {
-  if (!existsSync(players2026CachePath)) return undefined;
-  try {
-    const players = JSON.parse(readFileSync(players2026CachePath, 'utf-8')) as Player[];
-    return players.length > 100 ? players : undefined;
-  } catch {
-    return undefined;
-  }
+async function readSaved2026Players() {
+  const cached = await repo.getPlayerCache(2026, 'olympics');
+  if (!cached) return undefined;
+  const players = cached as Player[];
+  return players.length > 100 ? players : undefined;
 }
 
-function writeSaved2026Players(players: Player[]) {
-  mkdirSync(dataDir, { recursive: true });
-  writeFileSync(players2026CachePath, `${JSON.stringify(players, null, 2)}\n`, 'utf-8');
+async function writeSaved2026Players(players: Player[]) {
+  await repo.savePlayerCache('players-2026-olympics', 2026, 'olympics', players);
 }
 
 async function fetchOlympicsPlayers() {
@@ -210,7 +203,7 @@ function parseOlympicsRosters(text: string): Player[] {
 async function loadOlympicsPlayers() {
   const now = Date.now();
   if (rosterCache && now - rosterCache.checkedAt < 1000 * 60 * 60) return rosterCache;
-  const savedPlayers = readSaved2026Players();
+  const savedPlayers = await readSaved2026Players();
   if (savedPlayers && incompleteTeams(savedPlayers).length === 0) {
     rosterCache = { checkedAt: now, players: savedPlayers, live: true, message: `已从本机缓存读取 ${savedPlayers.length} 条 2026 球员名单记录。` };
     return rosterCache;
@@ -219,7 +212,7 @@ async function loadOlympicsPlayers() {
   try {
     const parsed = await fetchOlympicsPlayers();
     const players = savedPlayers ? mergePlayers(savedPlayers, parsed) : parsed;
-    writeSaved2026Players(players);
+    await writeSaved2026Players(players);
     const shortTeams = incompleteTeams(players).length;
     rosterCache = { checkedAt: now, players, live: true, message: `已从 Olympics.com 解析并缓存 ${players.length} 条 2026 球员名单记录；仍有 ${shortTeams} 个国家不足 26 人，会在每天 06:00 继续更新。` };
     return rosterCache;
@@ -232,11 +225,11 @@ async function loadOlympicsPlayers() {
 
 export async function refreshWorldCup2026Players() {
   const checkedAt = new Date().toISOString();
-  const before = readSaved2026Players() ?? [];
+  const before = (await readSaved2026Players()) ?? [];
   try {
     const parsed = await fetchOlympicsPlayers();
     const players = mergePlayers(before, parsed);
-    writeSaved2026Players(players);
+    await writeSaved2026Players(players);
     rosterCache = { checkedAt: Date.now(), players, live: true, message: `已刷新并缓存 ${players.length} 条 2026 球员记录。` };
     return {
       success: true,
@@ -324,7 +317,7 @@ const fixtureSeeds: FixtureSeed[] = [
   { no: 5, date: '2026-06-13', timeEt: '21:00', stage: '小组赛 C 组', home: 'Haiti', away: 'Scotland', venue: 'Boston Stadium (Gillette)' },
   { no: 6, date: '2026-06-14', timeEt: '00:00', stage: '小组赛 D 组', home: 'Australia', away: 'Türkiye', venue: 'BC Place, Vancouver' },
   { no: 7, date: '2026-06-13', timeEt: '18:00', stage: '小组赛 C 组', home: 'Brazil', away: 'Morocco', venue: 'New York New Jersey Stadium (MetLife)' },
-  { no: 8, date: '2026-06-13', timeEt: '15:00', stage: '小组赛 B 组', home: 'Qatar', away: 'Switzerland', venue: 'San Francisco Bay Area Stadium (Levi’s)' },
+  { no: 8, date: '2026-06-13', timeEt: '15:00', stage: '小组赛 B 组', home: 'Qatar', away: 'Switzerland', venue: 'San Francisco Bay Area Stadium (Levi\'s)' },
   { no: 9, date: '2026-06-14', timeEt: '19:00', stage: '小组赛 E 组', home: 'Ivory Coast', away: 'Ecuador', venue: 'Philadelphia Stadium (Lincoln Financial)' },
   { no: 10, date: '2026-06-14', timeEt: '13:00', stage: '小组赛 E 组', home: 'Germany', away: 'Curaçao', venue: 'Houston Stadium (NRG)' },
   { no: 11, date: '2026-06-14', timeEt: '16:00', stage: '小组赛 F 组', home: 'Netherlands', away: 'Japan', venue: 'Dallas Stadium (AT&T)' },
@@ -336,7 +329,7 @@ const fixtureSeeds: FixtureSeed[] = [
   { no: 17, date: '2026-06-16', timeEt: '15:00', stage: '小组赛 I 组', home: 'France', away: 'Senegal', venue: 'New York New Jersey Stadium (MetLife)' },
   { no: 18, date: '2026-06-16', timeEt: '18:00', stage: '小组赛 I 组', home: 'Iraq', away: 'Norway', venue: 'Boston Stadium (Gillette)' },
   { no: 19, date: '2026-06-16', timeEt: '21:00', stage: '小组赛 J 组', home: 'Argentina', away: 'Algeria', venue: 'Kansas City Stadium (Arrowhead)' },
-  { no: 20, date: '2026-06-17', timeEt: '00:00', stage: '小组赛 J 组', home: 'Austria', away: 'Jordan', venue: 'San Francisco Bay Area Stadium (Levi’s)' },
+  { no: 20, date: '2026-06-17', timeEt: '00:00', stage: '小组赛 J 组', home: 'Austria', away: 'Jordan', venue: 'San Francisco Bay Area Stadium (Levi\'s)' },
   { no: 21, date: '2026-06-17', timeEt: '22:00', stage: '小组赛 K 组', home: 'Uzbekistan', away: 'Colombia', venue: 'Mexico City Stadium (Estadio Azteca)' },
   { no: 22, date: '2026-06-17', timeEt: '16:00', stage: '小组赛 L 组', home: 'England', away: 'Croatia', venue: 'Dallas Stadium (AT&T)' },
   { no: 23, date: '2026-06-17', timeEt: '13:00', stage: '小组赛 K 组', home: 'Portugal', away: 'DR Congo', venue: 'Houston Stadium (NRG)' },
@@ -348,7 +341,7 @@ const fixtureSeeds: FixtureSeed[] = [
   { no: 29, date: '2026-06-19', timeEt: '20:30', stage: '小组赛 C 组', home: 'Brazil', away: 'Haiti', venue: 'Philadelphia Stadium (Lincoln Financial)' },
   { no: 30, date: '2026-06-19', timeEt: '18:00', stage: '小组赛 C 组', home: 'Scotland', away: 'Morocco', venue: 'Boston Stadium (Gillette)' },
   { no: 31, date: '2026-06-19', timeEt: '15:00', stage: '小组赛 D 组', home: 'USA', away: 'Australia', venue: 'Seattle Stadium (Lumen Field)' },
-  { no: 32, date: '2026-06-19', timeEt: '00:00', stage: '小组赛 D 组', home: 'Türkiye', away: 'Paraguay', venue: 'San Francisco Bay Area Stadium (Levi’s)' },
+  { no: 32, date: '2026-06-19', timeEt: '00:00', stage: '小组赛 D 组', home: 'Türkiye', away: 'Paraguay', venue: 'San Francisco Bay Area Stadium (Levi\'s)' },
   { no: 33, date: '2026-06-20', timeEt: '16:00', stage: '小组赛 E 组', home: 'Germany', away: 'Ivory Coast', venue: 'Toronto Stadium (BMO Field)' },
   { no: 34, date: '2026-06-20', timeEt: '20:00', stage: '小组赛 E 组', home: 'Ecuador', away: 'Curaçao', venue: 'Kansas City Stadium (Arrowhead)' },
   { no: 35, date: '2026-06-20', timeEt: '13:00', stage: '小组赛 F 组', home: 'Netherlands', away: 'Sweden', venue: 'Houston Stadium (NRG)' },
@@ -360,7 +353,7 @@ const fixtureSeeds: FixtureSeed[] = [
   { no: 41, date: '2026-06-22', timeEt: '17:00', stage: '小组赛 I 组', home: 'France', away: 'Iraq', venue: 'Philadelphia Stadium (Lincoln Financial)' },
   { no: 42, date: '2026-06-22', timeEt: '20:00', stage: '小组赛 I 组', home: 'Norway', away: 'Senegal', venue: 'New York New Jersey Stadium (MetLife)' },
   { no: 43, date: '2026-06-22', timeEt: '13:00', stage: '小组赛 J 组', home: 'Argentina', away: 'Austria', venue: 'Dallas Stadium (AT&T)' },
-  { no: 44, date: '2026-06-22', timeEt: '23:00', stage: '小组赛 J 组', home: 'Jordan', away: 'Algeria', venue: 'San Francisco Bay Area Stadium (Levi’s)' },
+  { no: 44, date: '2026-06-22', timeEt: '23:00', stage: '小组赛 J 组', home: 'Jordan', away: 'Algeria', venue: 'San Francisco Bay Area Stadium (Levi\'s)' },
   { no: 45, date: '2026-06-23', timeEt: '13:00', stage: '小组赛 K 组', home: 'Portugal', away: 'Uzbekistan', venue: 'Houston Stadium (NRG)' },
   { no: 46, date: '2026-06-23', timeEt: '22:00', stage: '小组赛 K 组', home: 'Colombia', away: 'DR Congo', venue: 'Guadalajara Stadium (Estadio Akron), Zapopan' },
   { no: 47, date: '2026-06-23', timeEt: '16:00', stage: '小组赛 L 组', home: 'England', away: 'Ghana', venue: 'Boston Stadium (Gillette)' },
@@ -372,7 +365,7 @@ const fixtureSeeds: FixtureSeed[] = [
   { no: 53, date: '2026-06-24', timeEt: '18:00', stage: '小组赛 C 组', home: 'Scotland', away: 'Brazil', venue: 'Miami Stadium (Hard Rock)' },
   { no: 54, date: '2026-06-24', timeEt: '18:00', stage: '小组赛 C 组', home: 'Morocco', away: 'Haiti', venue: 'Atlanta Stadium (Mercedes-Benz)' },
   { no: 55, date: '2026-06-25', timeEt: '22:00', stage: '小组赛 D 组', home: 'Türkiye', away: 'USA', venue: 'Los Angeles Stadium (SoFi)' },
-  { no: 56, date: '2026-06-25', timeEt: '22:00', stage: '小组赛 D 组', home: 'Paraguay', away: 'Australia', venue: 'San Francisco Bay Area Stadium (Levi’s)' },
+  { no: 56, date: '2026-06-25', timeEt: '22:00', stage: '小组赛 D 组', home: 'Paraguay', away: 'Australia', venue: 'San Francisco Bay Area Stadium (Levi\'s)' },
   { no: 57, date: '2026-06-25', timeEt: '16:00', stage: '小组赛 E 组', home: 'Curaçao', away: 'Ivory Coast', venue: 'Philadelphia Stadium (Lincoln Financial)' },
   { no: 58, date: '2026-06-25', timeEt: '16:00', stage: '小组赛 E 组', home: 'Ecuador', away: 'Germany', venue: 'New York New Jersey Stadium (MetLife)' },
   { no: 59, date: '2026-06-25', timeEt: '19:00', stage: '小组赛 F 组', home: 'Japan', away: 'Sweden', venue: 'Dallas Stadium (AT&T)' },
@@ -397,7 +390,7 @@ const fixtureSeeds: FixtureSeed[] = [
   { no: 78, date: '2026-06-30', timeEt: '13:00', stage: '32 强', home: '2nd Group E', away: '2nd Group I', venue: 'Dallas Stadium (AT&T)' },
   { no: 79, date: '2026-06-30', timeEt: '21:00', stage: '32 强', home: '1st Group A', away: 'Best 3rd (C/E/F/H/I)', venue: 'Mexico City Stadium (Estadio Azteca)' },
   { no: 80, date: '2026-07-01', timeEt: '12:00', stage: '32 强', home: '1st Group L', away: 'Best 3rd (E/H/I/J/K)', venue: 'Atlanta Stadium (Mercedes-Benz)' },
-  { no: 81, date: '2026-07-01', timeEt: '20:00', stage: '32 强', home: '1st Group D', away: 'Best 3rd (B/E/F/I/J)', venue: 'San Francisco Bay Area Stadium (Levi’s)' },
+  { no: 81, date: '2026-07-01', timeEt: '20:00', stage: '32 强', home: '1st Group D', away: 'Best 3rd (B/E/F/I/J)', venue: 'San Francisco Bay Area Stadium (Levi\'s)' },
   { no: 82, date: '2026-07-01', timeEt: '16:00', stage: '32 强', home: '1st Group G', away: 'Best 3rd (A/E/H/I/J)', venue: 'Seattle Stadium (Lumen Field)' },
   { no: 83, date: '2026-07-02', timeEt: '19:00', stage: '32 强', home: '2nd Group K', away: '2nd Group L', venue: 'Toronto Stadium (BMO Field)' },
   { no: 84, date: '2026-07-02', timeEt: '15:00', stage: '32 强', home: '1st Group H', away: '2nd Group J', venue: 'Los Angeles Stadium (SoFi)' },
@@ -423,7 +416,7 @@ const fixtureSeeds: FixtureSeed[] = [
   { no: 104, date: '2026-07-19', timeEt: '15:00', stage: '决赛', home: 'Winner M101', away: 'Winner M102', venue: 'New York New Jersey Stadium (MetLife), East Rutherford' },
 ];
 
-export function getWorldCup2026Matches(): Match[] {
+export async function getWorldCup2026Matches(): Promise<Match[]> {
   const officialMatches = fixtureSeeds.map((fixture) => ({
     id: `2026-match-${fixture.no.toString().padStart(3, '0')}`,
     year: 2026 as const,
@@ -452,7 +445,7 @@ export async function checkWorldCup2026Source(): Promise<WorldCup2026SourceStatu
 export function getWorldCup2026DataStatus(): DataStatusItem {
   return {
     name: '2026 官方赛程与球员来源',
-    records: getWorldCup2026Matches().length,
+    records: fixtureSeeds.length,
     status: '完整',
     updatedAt: '2026-05-31',
     note: `2026 完整 104 场赛程参考 FIFA 官方页面：${FIFA_2026_SCHEDULE_URL}；球员名单优先从 Olympics.com 页面抓取：${OLYMPICS_2026_SQUADS_URL}。`,

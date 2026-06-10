@@ -1,6 +1,7 @@
 import type { DataStatusItem, GoalkeeperStat, Match, Player, Team, YearSummary } from '../../shared/types.js';
 import { worldCup2018Matches, worldCup2018Teams } from '../services/worldcup2018Matches.js';
 import { worldCup2022Matches } from '../services/worldcup2022Matches.js';
+import * as repo from '../db/repo.js';
 
 export const summaries: YearSummary[] = [
   { year: 2026, host: '美国、加拿大、墨西哥', totalGoals: 0, totalMatches: 104, dataStatus: '完整', updatedAt: '2026-05-31', sourceNote: 'FIFA 官方赛程，赛果待赛事进行后更新。' },
@@ -68,7 +69,7 @@ export const dataStatus: DataStatusItem[] = [
   { name: '2018 完整赛程比分', records: worldCup2018Matches.length, status: '完整', updatedAt: '2026-06-01', note: '已参考 FIFA 官方历史赛果整理并保存到本机，包含 2018 世界杯全部 64 场比赛。' },
   { name: '2022 完整赛程比分', records: worldCup2022Matches.length, status: '完整', updatedAt: '2026-05-31', note: '已内置 2022 世界杯全部 64 场比赛的北京时间、对阵、比分和赛场备注。' },
   { name: '最近 10 届冠军档案', records: 10, status: '完整', updatedAt: '2026-06-01', note: '已参考 FIFA 官方历史档案整理并保存到本机，首页展示主办地、冠军、亚军、决赛比分等信息。' },
-  { name: '2022 参赛国家与球员', records: 32, status: '完整', updatedAt: '2026-05-31', note: '2022 球员名单和参赛统计来自 FIFA 官方 API，首次获取后保存到本机缓存，后续优先读取本地数据。' },
+  { name: '2022 参赛国家与球员', records: 32, status: '完整', updatedAt: '2026-05-31', note: '2022 球员名单和参赛统计来自 FIFA 官方 API，首次获取后保存到数据库缓存，后续优先读取缓存。' },
   { name: '进球助攻与雷达图', records: players.length, status: '部分', updatedAt: '2026-05-31', note: '雷达图为统计归一化和赛前模型评分，真实赛事统计可持续修订。' },
   { name: '2026 参赛国家与赛程', records: 104, status: '完整', updatedAt: '2026-05-31', note: '2026 正式 48 队分组与 104 场赛程已按北京时间展示。' },
 ];
@@ -79,4 +80,29 @@ export function getTeam(teamId: string) {
 
 export function getPlayersByTeam(teamId: string) {
   return players.filter((player) => player.teamId === teamId);
+}
+
+export async function refreshFromDatabase() {
+  const years = [2018, 2022, 2026];
+  for (const year of years) {
+    const dbTeams = await repo.findTeamsByYear(year);
+    if (dbTeams.length > 0) {
+      // Replace existing teams for this year with DB data
+      const existingIndex = teams.findIndex((t) => t.year === year);
+      if (existingIndex >= 0) {
+        // Remove all teams for this year
+        let i = teams.length;
+        while (i--) {
+          if (teams[i].year === year) teams.splice(i, 1);
+        }
+      }
+      teams.push(...dbTeams);
+    }
+  }
+
+  const dbGoalkeepers = [...await repo.findGoalkeepersByYear(2018), ...await repo.findGoalkeepersByYear(2022), ...await repo.findGoalkeepersByYear(2026)];
+  if (dbGoalkeepers.length > 0) {
+    goalkeepers.length = 0;
+    goalkeepers.push(...dbGoalkeepers);
+  }
 }

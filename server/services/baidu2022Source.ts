@@ -75,7 +75,7 @@ export async function checkBaidu2022Source(): Promise<SourceStatus> {
     sourceUrl: FIFA_2022_PLAYERS_SOURCE_URL,
     reachable: true,
     mode: 'fifa-official-cache',
-    message: '2022 球员名单与参赛统计使用 FIFA 官方 API，首次获取后保存到本机 data/players-2022-fifa.json，后续优先读取本地缓存。',
+    message: '2022 球员名单与参赛统计使用 FIFA 官方 API，首次获取后保存到数据库缓存，后续优先读取缓存。',
     checkedAt: new Date().toISOString(),
   };
 }
@@ -86,6 +86,6 @@ export function getBaidu2022DataStatus(): DataStatusItem {
     records: getBaidu2022Teams().length,
     status: '完整',
     updatedAt: '2026-05-31',
-    note: `2022 球员名单、出场、进球和助攻使用 FIFA 官方 API：${FIFA_2022_PLAYERS_SOURCE_URL}；首次获取后保存到本机 data/players-2022-fifa.json，参赛国家分组保留本地结构化数据。`,
+    note: `2022 球员名单、出场、进球和助攻使用 FIFA 官方 API：${FIFA_2022_PLAYERS_SOURCE_URL}；首次获取后保存到数据库缓存，参赛国家分组保留本地结构化数据。`,
   };
 }
