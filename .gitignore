@@ -49,3 +49,6 @@ dist-ssr
 *.sw?
 .vite
 .vercel
+
+.vercel
+.env*
