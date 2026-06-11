@@ -46,7 +46,7 @@ const teamSeeds: TeamSeed[] = [
   { slug: 'morocco', nameCn: '摩洛哥', nameEn: 'Morocco', groupName: 'C', confederation: 'CAF', fifaRank: 8, worldCupAppearances: 6, strength: 84, style: '低位防守、边翼卫推进和团队纪律' },
   { slug: 'haiti', nameCn: '海地', nameEn: 'Haiti', groupName: 'C', confederation: 'CONCACAF', fifaRank: 83, worldCupAppearances: 1, strength: 68, style: '首次阶段压力较大，依赖反击效率' },
   { slug: 'scotland', nameCn: '苏格兰', nameEn: 'Scotland', groupName: 'C', confederation: 'UEFA', fifaRank: 43, worldCupAppearances: 7, strength: 77, style: '硬朗防守，定位球威胁高' },
-  { slug: 'usa', nameCn: '美国', nameEn: 'USA', groupName: 'D', confederation: 'CONCACAF', fifaRank: 16, worldCupAppearances: 11, strength: 82, style: '东道主，体能覆盖和转换速度强', aliases: ['United States', 'USA'] },
+  { slug: 'usa', nameCn: '美国', nameEn: 'USA', groupName: 'D', confederation: 'CONCACAF', fifaRank: 16, worldCupAppearances: 11, strength: 82, style: '东道主，体能覆盖和转换速度强', aliases: ['United States of America', 'United States', 'USA'] },
   { slug: 'paraguay', nameCn: '巴拉圭', nameEn: 'Paraguay', groupName: 'D', confederation: 'CONMEBOL', fifaRank: 40, worldCupAppearances: 8, strength: 77, style: '南美硬度，防守反击坚决' },
   { slug: 'australia', nameCn: '澳大利亚', nameEn: 'Australia', groupName: 'D', confederation: 'AFC', fifaRank: 27, worldCupAppearances: 6, strength: 76, style: '身体优势和定位球能力明显' },
   { slug: 'turkiye', nameCn: '土耳其', nameEn: 'Türkiye', groupName: 'D', confederation: 'UEFA', fifaRank: 22, worldCupAppearances: 2, strength: 80, style: '中前场技术活跃，节奏变化多', aliases: ['Turkey', 'Türkiye'] },
@@ -60,7 +60,7 @@ const teamSeeds: TeamSeed[] = [
   { slug: 'tunisia', nameCn: '突尼斯', nameEn: 'Tunisia', groupName: 'F', confederation: 'CAF', fifaRank: 44, worldCupAppearances: 6, strength: 74, style: '防守韧性和中场拦截突出' },
   { slug: 'belgium', nameCn: '比利时', nameEn: 'Belgium', groupName: 'G', confederation: 'UEFA', fifaRank: 9, worldCupAppearances: 13, strength: 84, style: '经验与新生代并存，前场创造力强' },
   { slug: 'egypt', nameCn: '埃及', nameEn: 'Egypt', groupName: 'G', confederation: 'CAF', fifaRank: 29, worldCupAppearances: 3, strength: 80, style: '核心球星驱动，边路速度突出' },
-  { slug: 'iran', nameCn: '伊朗', nameEn: 'IR Iran', groupName: 'G', confederation: 'AFC', fifaRank: 21, worldCupAppearances: 6, strength: 76, style: '防守强硬，锋线终结效率可观', aliases: ['Iran', 'IR Iran'] },
+  { slug: 'iran', nameCn: '伊朗', nameEn: 'IR Iran', groupName: 'G', confederation: 'AFC', fifaRank: 21, worldCupAppearances: 6, strength: 76, style: '防守强硬，锋线终结效率可观', aliases: ['Islamic Republic of Iran', 'Iran', 'IR Iran'] },
   { slug: 'new-zealand', nameCn: '新西兰', nameEn: 'New Zealand', groupName: 'G', confederation: 'OFC', fifaRank: 85, worldCupAppearances: 2, strength: 67, style: '身体对抗和定位球是主要武器' },
   { slug: 'spain', nameCn: '西班牙', nameEn: 'Spain', groupName: 'H', confederation: 'UEFA', fifaRank: 2, worldCupAppearances: 16, strength: 89, style: '控球压迫、年轻边锋和中场创造力' },
   { slug: 'cape-verde', nameCn: '佛得角', nameEn: 'Cabo Verde', groupName: 'H', confederation: 'CAF', fifaRank: 69, worldCupAppearances: 0, strength: 70, style: '历史性晋级，反击和团队凝聚力强', aliases: ['Cape Verde', 'Cabo Verde'] },
@@ -216,7 +216,29 @@ function splitPlayerNames(text: string) {
   return text
     .split(',')
     .map((item) => item.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim())
-    .filter((name) => name.length > 1 && !/^(and|Coach|Manager)$/i.test(name));
+    .filter((name) => name.length > 1 && name.length <= 50 && !/^(and|Coach|Manager)$/i.test(name))
+    .filter((name) => !/FIFA|World Cup|Group |squad|Cookie|Privacy|Terms|Copyright|highlight|medal|Olympic|replay|Copyright|All rights reserved|Upcoming event|Results/i.test(name))
+    .filter((name) => !/^(who |on \d|while |and |he |with |As |All |from |the |was |after |before |during |for |in |to |of )/i.test(name))
+    .filter((name) => !/\d{4}/.test(name))  // 过滤包含4位数字的文本
+    .filter((name) => !/^(captain|vice-captain|relentless|work|ethic|highlight|medal|replay)$/i.test(name))  // 过滤常见脏数据单词
+    .filter((name) => !/\b(relentless|work ethic)\b/i.test(name))  // 过滤包含 relentless/work ethic 的文本
+    .filter((name) => !/^[a-z-]+\)$/i.test(name))  // 过滤如 "captain)"、"vice-captain)" 等
+    .filter((name) => !/[;:]/.test(name))  // 过滤包含分号或冒号的拼接名字
+    .filter((name) => !/Forwards|Defenders|Midfielders|Goalkeepers/i.test(name))  // 过滤包含位置标签的拼接名字
+    .filter((name) => !/loan/i.test(name))  // 过滤包含 loan 的文本
+    .filter((name) => !/^[A-Z][a-z]+ [A-Z][a-z]+ \([A-Z]/i.test(name))  // 过滤如 "Eldor Shomurodov (Istanbul"
+    .map((name) => {
+      // 清理名字末尾的 * 标记
+      return name.replace(/\s*\*\s*$/, '').trim();
+    })
+    .map((name) => {
+      // 清理零宽空格和其他不可见Unicode字符
+      return name.replace(/[\u200B\u200C\u200D\uFEFF\u2060]/g, '').trim();
+    })
+    .map((name) => {
+      // 清理末尾的句号
+      return name.replace(/\s*\.\s*$/, '').trim();
+    });
 }
 
 function parseOlympicsRosters(text: string): Player[] {

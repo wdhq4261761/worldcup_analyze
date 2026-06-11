@@ -4,7 +4,9 @@
  */
 
 import { getChinesePlayerName } from './playerChineseNames.js';
+import { getPlayerMarketValue } from './playerMarketValues.js';
 import { getAllWorldCup2026Players } from './worldcup2026Source.js';
+import { getMarketValueFromTransfermarkt, isTransfermarktApiAvailable } from './transfermarktService.js';
 import * as repo from '../db/repo.js';
 
 // ── 内存缓存 ────────────────────────────────────────────────────────
@@ -40,69 +42,71 @@ export async function getEnrichedChineseName(name: string): Promise<string | und
 const WIKI_API_URL = 'https://zh.wikipedia.org/w/api.php';
 const REQUEST_INTERVAL_MS = 200;
 
-/** 足球相关关键词，用于验证搜索结果确实是足球运动员 */
-const FOOTBALL_KEYWORDS = ['足球', '前锋', '中场', '后卫', '门将', '守门员', '边锋', '国脚', '俱乐部', '联赛', '世界杯', '欧洲杯', '亚洲杯', '非洲杯', '美洲杯', '英超', '西甲', '德甲', '意甲', '法甲', '欧冠', '欧联', '世界杯', 'fifa', 'football', 'soccer'];
-
-interface WikiSearchResult {
-  title: string;
-  snippet: string;
-}
-
-interface WikiSearchResponse {
-  query?: {
-    search: Array<{
-      title: string;
-      snippet: string;
-    }>;
-  };
+/** 清理中文维基条目标题 */
+function cleanChineseTitle(title: string): string | null {
+  // 移除消歧义括号，如 "卡洛斯·罗德里格斯（足球运动员）" → "卡洛斯·罗德里格斯"
+  let clean = title.replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim();
+  // 移除多余空格
+  clean = clean.replace(/\s+/g, ' ').trim();
+  // 验证包含中文字符
+  if (!/[\u4e00-\u9fff]/.test(clean)) return null;
+  // 长度检查
+  if (clean.length < 2 || clean.length > 20) return null;
+  return clean;
 }
 
 /**
- * 搜索中文维基百科，查找球员的中文名
- * @param playerName 英文球员名
- * @returns 中文名或 null
+ * 通过英文维基百科 langlinks 批量获取球员中文名
+ * 单次最多 50 个标题，返回 Map<英文名, 中文名>
  */
-async function searchChineseWikipedia(playerName: string): Promise<string | null> {
-  const url = `${WIKI_API_URL}?action=query&list=search&srsearch=${encodeURIComponent(playerName)}&format=json&srlimit=3&origin=*`;
+async function batchGetChineseNamesFromEnWiki(playerNames: string[]): Promise<Map<string, string>> {
+  const results = new Map<string, string>();
+  const BATCH_SIZE = 50;
+  const WIKI_API = 'https://en.wikipedia.org/w/api.php';
 
-  try {
-    const response = await fetch(url, {
-      headers: { 'user-agent': 'WorldCupApp/1.0 (research; educational use)' },
-      signal: AbortSignal.timeout(8000),
-    });
+  for (let i = 0; i < playerNames.length; i += BATCH_SIZE) {
+    const batch = playerNames.slice(i, i + BATCH_SIZE);
+    const titles = batch.join('|');
+    const url = `${WIKI_API}?action=query&prop=langlinks&titles=${encodeURIComponent(titles)}&lllang=zh&format=json&origin=*`;
 
-    if (!response.ok) return null;
+    try {
+      const response = await fetch(url, {
+        headers: { 'user-agent': 'WorldCupApp/1.0 (research; educational use)' },
+        signal: AbortSignal.timeout(15000),
+      });
 
-    const data = await response.json() as WikiSearchResponse;
-    const results = data.query?.search ?? [];
+      if (!response.ok) continue;
 
-    for (const result of results) {
-      // 检查搜索结果的 snippet 是否包含足球相关关键词
-      const snippetLower = result.snippet.toLowerCase();
-      const isFootballRelated = FOOTBALL_KEYWORDS.some((keyword) => snippetLower.includes(keyword.toLowerCase()));
+      const data = await response.json() as {
+        query: {
+          pages: Record<string, {
+            pageid?: number;
+            title: string;
+            langlinks?: Array<{ lang: string; '*': string }>;
+            missing?: string;
+          }>;
+        };
+      };
 
-      if (isFootballRelated) {
-        // title 通常是中文名
-        const title = result.title;
-        // 验证 title 包含中文字符
-        if (/[\u4e00-\u9fff]/.test(title)) {
-          // 排除过长的标题（可能是完整维基百科条目名，如 "某某（足球运动员）"）
-          const cleanTitle = title.replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim();
-          if (cleanTitle.length >= 2 && cleanTitle.length <= 20) {
-            return cleanTitle;
-          }
-          // 如果清理后太短，用原始标题
-          if (title.length >= 2 && title.length <= 20) {
-            return title;
-          }
+      for (const page of Object.values(data.query.pages)) {
+        if (page.missing || !page.langlinks || page.langlinks.length === 0) continue;
+        const zhTitle = page.langlinks[0]['*'];
+        const cleanName = cleanChineseTitle(zhTitle);
+        if (cleanName) {
+          results.set(page.title, cleanName);
         }
       }
+    } catch (error) {
+      console.warn('[enricher] enwiki langlinks 请求失败:', error instanceof Error ? error.message : error);
     }
 
-    return null;
-  } catch {
-    return null;
+    // 请求间隔
+    if (i + BATCH_SIZE < playerNames.length) {
+      await sleep(500);
+    }
   }
+
+  return results;
 }
 
 /**
@@ -157,33 +161,54 @@ export async function enrichChineseNames(): Promise<EnrichResult> {
 
   console.log(`[enricher] 共 ${players.length} 名球员，已有中文名 ${result.alreadyHad}，待查询 ${playersWithoutChineseName.length}`);
 
-  // 批量查询维基百科
+  // 过滤掉明显脏数据的球员名（长度异常、包含无关文本）
+  const isCleanName = (name: string) =>
+    name.length >= 3 && name.length <= 45 &&
+    !/FIFA|World Cup|Group |squad|Cookie|Privacy|Terms|Copyright|highlight|medal|Olympic|replay|Forwards|Midfielders|Goalkeepers/i.test(name) &&
+    !/^(who |on \d|while |and |he |with |As |All |from |the |was |after |before |during |for |in |to |of |relentless )/i.test(name) &&
+    !/\d{4}/.test(name) &&
+    !/;\s/.test(name) &&  // 包含分号的多人拼接
+    !/\(loan|Bayern|Madrid|captain|vice/i.test(name);  // 括号中的俱乐部说明
+
+  const cleanPlayers = playersWithoutChineseName.filter(p => isCleanName(p.name));
+  const dirtyCount = playersWithoutChineseName.length - cleanPlayers.length;
+  console.log(`[enricher] 过滤掉 ${dirtyCount} 条脏数据，剩余 ${cleanPlayers.length} 条有效球员名`);
+
+  // 批量通过英文维基 langlinks 查询中文名
+  const playerNames = cleanPlayers.map(p => p.name);
+  console.log(`[enricher] 开始批量查询 ${playerNames.length} 名球员的中文名（通过英文维基 langlinks）`);
+
+  const wikiResults = await batchGetChineseNamesFromEnWiki(playerNames);
+  console.log(`[enricher] 英文维基返回 ${wikiResults.size} 条中文名`);
+
+  // 用于模糊匹配的标准化函数
+  const normalizeForMatch = (name: string) =>
+    name.replace(/[\s''.`\-·.]/g, '').toLowerCase();
+
   const foundItems: Array<{ nameEn: string; nameCn: string; source: string }> = [];
 
-  for (let i = 0; i < playersWithoutChineseName.length; i++) {
-    const player = playersWithoutChineseName[i];
-
-    try {
-      const chineseName = await searchChineseWikipedia(player.name);
-
-      if (chineseName) {
-        foundItems.push({ nameEn: player.name, nameCn: chineseName, source: 'wikipedia' });
-        result.found++;
-        console.log(`[enricher] (${i + 1}/${playersWithoutChineseName.length}) ✓ ${player.name} → ${chineseName}`);
-      } else {
-        result.notFound.push(player.name);
-        console.log(`[enricher] (${i + 1}/${playersWithoutChineseName.length}) ✗ ${player.name}`);
+  for (const player of playersWithoutChineseName) {
+    // 精确匹配
+    let chineseName = wikiResults.get(player.name);
+    // 模糊匹配：维基返回的 title 标准化后与球员名标准化后比较
+    if (!chineseName) {
+      const playerNorm = normalizeForMatch(player.name);
+      for (const [wikiTitle, cnName] of wikiResults) {
+        if (normalizeForMatch(wikiTitle) === playerNorm) {
+          chineseName = cnName;
+          break;
+        }
       }
-    } catch (error) {
-      result.errors.push(`${player.name}: ${error instanceof Error ? error.message : '未知错误'}`);
-      console.warn(`[enricher] 查询 ${player.name} 时出错:`, error);
     }
-
-    // 请求间隔，避免被封
-    if (i < playersWithoutChineseName.length - 1) {
-      await sleep(REQUEST_INTERVAL_MS);
+    if (chineseName) {
+      foundItems.push({ nameEn: player.name, nameCn: chineseName, source: 'wikipedia-enwiki-langlinks' });
+      result.found++;
+    } else {
+      result.notFound.push(player.name);
     }
   }
+  
+  console.log(`[enricher] 批量查询完成：找到 ${result.found} 条，未找到 ${result.notFound.length} 条`);
 
   // 批量保存到数据库
   if (foundItems.length > 0) {
@@ -193,6 +218,26 @@ export async function enrichChineseNames(): Promise<EnrichResult> {
   }
 
   return result;
+}
+
+/**
+ * 获取球员身价
+ * 优先使用 Transfermarkt API，fallback 到静态数据
+ * @param name 球员英文名
+ * @returns 身价字符串，如 "5000万欧元"，未找到返回 undefined
+ */
+export async function getPlayerMarketValueByName(name: string): Promise<string | undefined> {
+  // 1. 先查静态数据
+  const staticValue = getPlayerMarketValue(name);
+  if (staticValue) return staticValue;
+
+  // 2. 尝试 Transfermarkt API
+  if (await isTransfermarktApiAvailable()) {
+    const tmValue = await getMarketValueFromTransfermarkt(name);
+    if (tmValue) return tmValue;
+  }
+
+  return undefined;
 }
 
 /**

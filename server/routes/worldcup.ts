@@ -20,7 +20,7 @@ import { calculateHistoricalWinRate, getWorldCupAppearances, calculateHistorical
 import { getApiFootballStatus } from '../services/apiFootballSource.js';
 import { getTeamLogo, syncAllLogos, getLogoCacheStatus } from '../services/teamLogoService.js';
 import { refreshPlayerRadarFromApi, getRadarDataStatus } from '../services/playerRadarService.js';
-import { enrichChineseNames, getEnrichedChineseNameStatus } from '../services/playerChineseNameEnricher.js';
+import { enrichChineseNames, getEnrichedChineseNameStatus, getPlayerMarketValueByName } from '../services/playerChineseNameEnricher.js';
 import type { DataSourceStatus, TeamHistoricalStats } from '../../shared/types.js';
 
 const router = Router();
@@ -42,13 +42,22 @@ const teamsForYear = (year?: number) => {
 };
 
 const playersForTeam = async (teamId: string) => {
+  let players;
   if (teamId.startsWith('2022-')) {
-    return await getBaidu2022Players(teamId);
+    players = await getBaidu2022Players(teamId);
+  } else if (teamId.startsWith('2026-')) {
+    players = await getWorldCup2026Players(teamId);
+  } else {
+    players = getPlayersByTeam(teamId);
   }
-  if (teamId.startsWith('2026-')) {
-    return getWorldCup2026Players(teamId);
-  }
-  return getPlayersByTeam(teamId);
+  // 为每个球员添加身价数据
+  const playersWithValue = await Promise.all(
+    players.map(async (player) => ({
+      ...player,
+      marketValue: await getPlayerMarketValueByName(player.name),
+    }))
+  );
+  return playersWithValue;
 };
 
 const playersForYear = async (year?: number) => {
@@ -480,7 +489,13 @@ router.post('/admin/sync-logos', requireAdmin, async (_req, res) => {
 
 router.post('/admin/refresh-radar', requireAdmin, async (_req, res) => {
   try {
-    const result = await refreshPlayerRadarFromApi();
+    // 获取2026球员列表传入，以便通过搜索获取雷达数据
+    const { getAllWorldCup2026Players } = await import('../services/worldcup2026Source.js');
+    const allPlayers = await getAllWorldCup2026Players();
+    const playersForRadar = allPlayers
+      .filter(p => !p.radar) // 只获取没有雷达数据的球员
+      .map(p => ({ teamId: p.teamId, name: p.name }));
+    const result = await refreshPlayerRadarFromApi(playersForRadar);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : '刷新雷达数据失败' });

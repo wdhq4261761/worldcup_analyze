@@ -142,7 +142,10 @@ export default function TeamPanel({ team, players, flagUrl }: { team: Team; play
                   </span>
                   <span className={`rounded-full px-2 py-1 text-xs ${selectedPlayer?.id === player.id ? 'bg-white/10' : 'bg-[#58B95F]/10 text-[#2D7D32]'}`}>{positionText[player.position]}</span>
                 </div>
-                <p className="mt-2 text-xs opacity-75">进球 {player.goals} · 助攻 {player.assists} · 出场 {player.appearances}</p>
+                <p className="mt-2 text-xs opacity-75">
+                  进球 {player.goals} · 助攻 {player.assists} · 出场 {player.appearances}
+                  {player.marketValue && <span className="ml-2 rounded-full bg-[#E87C25]/10 px-2 py-0.5 text-[#E87C25]">{player.marketValue.replace('万欧元', '')}万欧</span>}
+                </p>
               </button>
             )) : (
               <div className="rounded-2xl bg-white/65 p-5 text-sm text-[#333934]/80">
@@ -166,7 +169,7 @@ export default function TeamPanel({ team, players, flagUrl }: { team: Team; play
                 </div>
                 <span className="rounded-full bg-[#E87C25] px-4 py-2 text-sm font-black text-white">{selectedPlayer.position}</span>
               </div>
-              <div className="mt-5 grid grid-cols-3 gap-3 text-center">
+              <div className="mt-5 grid grid-cols-[1fr_1fr_1fr_1.3fr] gap-3 text-center">
                 <div className="rounded-2xl bg-white/65 p-3">
                   <p className="text-xs text-[#333934]/65">进球</p>
                   <p className="text-2xl font-black text-[#E87C25]">{selectedPlayer.goals}</p>
@@ -178,6 +181,10 @@ export default function TeamPanel({ team, players, flagUrl }: { team: Team; play
                 <div className="rounded-2xl bg-white/65 p-3">
                   <p className="text-xs text-[#333934]/65">出场</p>
                   <p className="text-2xl font-black text-sky-200">{selectedPlayer.appearances}</p>
+                </div>
+                <div className="rounded-2xl bg-white/65 p-3">
+                  <p className="text-xs text-[#333934]/65 whitespace-nowrap">身价(万欧)</p>
+                  <p className="text-2xl font-black text-[#E87C25]">{selectedPlayer.marketValue ? selectedPlayer.marketValue.replace('万欧元', '') : '-'}</p>
                 </div>
               </div>
               <RadarChart radar={selectedPlayer.radar} height={320} />

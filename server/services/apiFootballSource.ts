@@ -177,6 +177,17 @@ export async function fetchWcStandings(): Promise<ApiFootballStanding[] | null> 
   return fetchFromApi<ApiFootballStanding[]>(`/standings?league=${WC_LEAGUE_ID}&season=${WC_SEASON}`);
 }
 
+/** 按球员姓名搜索球员 */
+export async function searchPlayer(name: string): Promise<ApiFootballPlayer[] | null> {
+  return fetchFromApi<ApiFootballPlayer[]>(`/players?search=${encodeURIComponent(name)}&season=2024`);
+}
+
+/** 按球员ID和赛季获取详细统计 */
+export async function fetchPlayerByIdSeason(playerId: number, season: number = 2024): Promise<ApiFootballPlayer | null> {
+  const results = await fetchFromApi<ApiFootballPlayer[]>(`/players?id=${playerId}&season=${season}`);
+  return results?.[0] ?? null;
+}
+
 export function getApiFootballStatus(): {
   configured: boolean;
   dailyQuota: number;

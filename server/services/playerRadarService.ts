@@ -7,7 +7,7 @@
  * 降级链：API-Football 真实数据 → 本地缓存 → 按位置模板 + 姓名偏移
  */
 import type { RadarValues, PlayerPosition } from '../../shared/types.js';
-import { fetchWcPlayers, fetchWcTeams, initApiFootballSource, type ApiFootballPlayer } from './apiFootballSource.js';
+import { fetchWcPlayers, fetchWcTeams, initApiFootballSource, searchPlayer, fetchPlayerByIdSeason, type ApiFootballPlayer } from './apiFootballSource.js';
 import * as repo from '../db/repo.js';
 
 // ── 归一化工具 ────────────────────────────────────────────────────────
@@ -137,10 +137,9 @@ async function loadTeamIdMap(): Promise<void> {
   }
 }
 
-/** 批量拉取所有世界杯球队的球员统计并缓存雷达值 */
-export async function refreshPlayerRadarFromApi(): Promise<{ fetched: number; cached: number; failed: number }> {
+/** 批量拉取球员雷达值（通过搜索球员名 + 最近赛季俱乐部数据） */
+export async function refreshPlayerRadarFromApi(players?: Array<{ teamId: string; name: string }>): Promise<{ fetched: number; cached: number; failed: number }> {
   initApiFootballSource();
-  await loadTeamIdMap();
 
   let fetched = 0;
   let cached = 0;
@@ -148,28 +147,73 @@ export async function refreshPlayerRadarFromApi(): Promise<{ fetched: number; ca
 
   const radarMap = radarCache ?? (await readRadarCache()) ?? new Map();
 
-  for (const [teamId, apiTeamId] of Object.entries(teamIdToApiFootballId)) {
-    try {
-      const players = await fetchWcPlayers(apiTeamId);
-      if (!players) { failed++; continue; }
-
-      for (const player of players) {
-        const radar = statsToRadar(player);
+  // 如果传入了球员列表，使用新逻辑：按球员名搜索
+  if (players && players.length > 0) {
+    console.log(`[radar] 开始通过搜索获取 ${players.length} 名球员的雷达数据`);
+    
+    for (let i = 0; i < players.length; i++) {
+      const { teamId, name } = players[i];
+      const cacheKey = `${teamId}:${name.toLowerCase()}`;
+      
+      // 已有缓存则跳过
+      if (radarMap.has(cacheKey)) { cached++; continue; }
+      
+      try {
+        // 1. 搜索球员获取 ID
+        const searchResults = await searchPlayer(name);
+        if (!searchResults || searchResults.length === 0) { failed++; continue; }
+        
+        // 取第一个匹配结果
+        const apiPlayer = searchResults[0];
+        const playerId = apiPlayer.player.id;
+        
+        // 2. 获取该球员最近赛季的统计（取第一个有统计的赛季）
+        let radar: RadarValues | null = null;
+        // searchPlayer 返回的数据本身包含 statistics，直接使用
+        radar = statsToRadar(apiPlayer);
+        
         if (radar) {
-          radarMap.set(`${teamId}:${player.player.name.toLowerCase()}`, {
-            playerName: player.player.name,
+          radarMap.set(cacheKey, {
+            playerName: name,
             teamId,
             radar,
             source: 'api-football',
             updatedAt: new Date().toISOString(),
           });
           fetched++;
+          if (fetched % 10 === 0) console.log(`[radar] 进度 ${i + 1}/${players.length}，已获取 ${fetched} 条`);
         } else {
-          cached++;
+          failed++;
         }
+      } catch {
+        failed++;
       }
-    } catch {
-      failed++;
+    }
+  } else {
+    // 旧逻辑：通过世界杯球队列表获取（保留兼容）
+    await loadTeamIdMap();
+    for (const [teamId, apiTeamId] of Object.entries(teamIdToApiFootballId)) {
+      try {
+        const wcPlayers = await fetchWcPlayers(apiTeamId);
+        if (!wcPlayers) { failed++; continue; }
+        for (const player of wcPlayers) {
+          const r = statsToRadar(player);
+          if (r) {
+            radarMap.set(`${teamId}:${player.player.name.toLowerCase()}`, {
+              playerName: player.player.name,
+              teamId,
+              radar: r,
+              source: 'api-football',
+              updatedAt: new Date().toISOString(),
+            });
+            fetched++;
+          } else {
+            cached++;
+          }
+        }
+      } catch {
+        failed++;
+      }
     }
   }
 

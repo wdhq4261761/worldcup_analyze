@@ -39,6 +39,7 @@ export interface Player {
   appearances: number;
   radar?: RadarValues;
   note?: string;
+  marketValue?: string;
 }
 
 export interface Match {
