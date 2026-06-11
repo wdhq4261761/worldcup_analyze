@@ -50,6 +50,7 @@ export async function seedDatabase() {
   }
 
   // SQLite: 暂时关闭外键约束，因为 2026 淘汰赛引用 slot: 占位 ID
+  const now = new Date().toISOString();
   let sqliteClient: Database.Database | undefined;
   if (!isPostgres()) {
     const rawDb = getDb();
@@ -57,15 +58,11 @@ export async function seedDatabase() {
     if (sqliteClient) {
       sqliteClient.pragma('foreign_keys = OFF');
     }
-  } else {
-    // PostgreSQL: 暂时禁用外键约束触发器
-    await (db as any).execute(sql`SET session_replication_role = 'replica'`);
   }
 
   console.log('[seed] Starting database seeding...');
 
   // ── 1. 导入 world_cup_years（从 summaries 提取）──
-  const now = new Date().toISOString();
   for (const summary of summaries) {
     await db.insert(s.worldCupYears).values({
       year: summary.year,
@@ -109,6 +106,35 @@ export async function seedDatabase() {
   }
   console.log(`[seed] Inserted ${uniqueTeams.length} teams`);
 
+  // PostgreSQL: 为 slot 占位 ID 创建虚拟球队记录以满足外键约束
+  if (isPostgres()) {
+    const slotTeams = new Set<string>();
+    for (const match of [...worldCup2018Matches, ...worldCup2022Matches, ...(await getWorldCup2026Matches())]) {
+      if (match.homeTeamId?.startsWith('slot:')) slotTeams.add(match.homeTeamId);
+      if (match.awayTeamId?.startsWith('slot:')) slotTeams.add(match.awayTeamId);
+    }
+    if (slotTeams.size > 0) {
+      for (const slotId of slotTeams) {
+        await db.insert(s.teams).values({
+          id: slotId,
+          year: 2026,
+          nameCn: slotId,
+          nameEn: slotId,
+          confederation: null,
+          groupName: null,
+          fifaRank: null,
+          worldCupAppearances: null,
+          isChampion: 0,
+          strength: 50,
+          style: null,
+          dataStatus: '占位',
+          updatedAt: now,
+        }).onConflictDoNothing();
+      }
+      console.log(`[seed] Inserted ${slotTeams.size} slot placeholder teams`);
+    }
+  }
+
   // ── 3. 导入 players（合并所有年份的球员数据，radar 展开为 6 个字段）──
   let allPlayersFromSource: Player[] = [];
   try {
@@ -129,21 +155,22 @@ export async function seedDatabase() {
   const uniquePlayers = [...playerById.values()];
 
   for (const player of uniquePlayers) {
+    const radar = player.radar ?? { attack: 50, creativity: 50, defense: 50, speed: 50, stamina: 50, consistency: 50 };
     await db.insert(s.players).values({
       id: player.id,
       teamId: player.teamId,
       name: player.name,
       nameCn: player.nameCn ?? null,
       position: player.position,
-      goals: player.goals,
-      assists: player.assists,
+      goals: player.goals ?? 0,
+      assists: player.assists ?? 0,
       appearances: player.appearances ?? 0,
-      attack: player.radar.attack,
-      creativity: player.radar.creativity,
-      defense: player.radar.defense,
-      speed: player.radar.speed,
-      stamina: player.radar.stamina,
-      consistency: player.radar.consistency,
+      attack: radar.attack ?? 50,
+      creativity: radar.creativity ?? 50,
+      defense: radar.defense ?? 50,
+      speed: radar.speed ?? 50,
+      stamina: radar.stamina ?? 50,
+      consistency: radar.consistency ?? 50,
       note: player.note ?? null,
       updatedAt: now,
     }).onConflictDoNothing();
@@ -381,10 +408,6 @@ export async function seedDatabase() {
   // SQLite: 恢复外键约束
   if (sqliteClient) {
     sqliteClient.pragma('foreign_keys = ON');
-  }
-  // PostgreSQL: 恢复外键约束触发器
-  if (isPostgres()) {
-    await (db as any).execute(sql`SET session_replication_role = 'origin'`);
   }
 
   console.log('[seed] Database seeding completed');
